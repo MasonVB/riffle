@@ -1107,3 +1107,29 @@ From the figures of 11-28 01:57, the second read's journal, and the operator's e
 **The composer margin, measured.** Over the day's 76 cycles the slowest took 1,390 s, and the slowest cold read was 1,252 s for 22,772 tokens. The most the composer wrote in one call was 1,253 tokens. The 3,140 s worst case in HOW-TO §3 assumed a full 37,000-token prompt and all 4,000 tokens written, and neither happened. No change.
 
 **Tests.** 500. New: `second read` unquoted, echo, theirwords and box5274 (the reply and comment of cycle 5274, with a verdict quoting both correctly); `reflection repeat rule` (4 cases from the box's own lines); `desk sent draft` sent and unsent. The recorded output of the eight earlier `second read` cases changed with the message.
+
+## 36. Addendum, batch 30 (2026-11-28): a real request to try a model with
+
+**The decision.** The operator decided to move the composer from Qwen3.6-35B-A3B, run with thinking off, to Qwen3.8-27B with thinking on: "get riffle as smart as we can". The basis was Artificial Analysis's April index, on which the Qwen3.6 models score 32 for the 35B-A3B with thinking off, 43 with it on, 37 for the 27B with it off and 46 with it on. A 4-bit Qwen3.8-27B was benched on the box with the cycles paused:
+
+| test | tokens/s |
+|---|---|
+| reading a 512-token prompt | 3.65 |
+| reading at a depth of 8,192 | 3.41 |
+| writing | 1.66 |
+| writing at a depth of 8,192 | 1.27 |
+
+The live composer reads at 18.8 tokens/s and writes at 3.1. The bench of the current model ran while a cycle held the composer, and its numbers are void: the command did not wait for the cycle to end.
+
+**What could not be known without trying.** Whether riffle's JSON form lets the model think before it answers on llama.cpp build 10588, or takes over from the first token, and how much thinking one real decision takes. Every cycle prompt was built from live state and sent once; none was kept.
+- `cortex.complete` now keeps the body of the last call labelled "cycle" (`LAST_CYCLE_REQUEST`). `cycle.main` writes it, owner-only, to `<data_dir>/last-cycle-request.json`, replaced whole. A cycle that ends before the composer is asked leaves the last one as it was.
+- `python3 -m agent.trial --url <server> --effort none,low,medium [--no-json-form]` replays that request against a server the operator starts by hand. For each effort it prints:
+  - the time, the tokens read and those taken from the cache, the tokens written and the speeds;
+  - how much came back as thinking and how much as answer, and says so plainly when an effort brought back no thinking;
+  - whether the answer is a proposal, with its action, rationale and payload.
+  
+  It only reads: no state is touched, nothing goes to the registry, and the live composer is not asked. Efforts run one after another on one server, so only the first reads the prompt.
+
+The switch itself follows from the trial's numbers: the unit, thinking, the time limits and the cycle interval, the prompt budget for the new tokenizer, and the prompt-cache order.
+
+**Tests.** 507. New: `trial replay` (7 cases).
