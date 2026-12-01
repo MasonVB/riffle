@@ -607,12 +607,21 @@ def overflowed(err):
 # can take, and the systemd units, do not move, while one long call can now
 # have up to an hour. A call is not started with less than CALL_FLOOR left:
 # it says so instead of starting work it cannot finish.
+#
+# QWEN3.8-27B WITH THINKING (2026-11-29). The composer now reads at ~3.4
+# tokens a second and writes at ~0.9 (agent.trial on cycle 19:07Z's request),
+# thinking included, against ~19 and ~3. A typical call is 1-1.5 h and a cold
+# one about 2 h plus its thinking, so one call may have up to 5 hours and a
+# cycle's calls 7 between them; the units allow 11 (gate 6). The speeds the
+# limit is sized from are config.yaml's (llm.composer read_tok_s 3.0,
+# write_tok_s 0.8); the defaults below are the old model's, so a config that
+# still says nothing sizes calls as before.
 CHARS_PER_TOKEN = 3.3
 READ_TOK_S = 15.0
 WRITE_TOK_S = 2.5
 CALL_FLOOR = 300
-CALL_CAP = 3600
-CYCLE_BUDGET = 10800
+CALL_CAP = 18000
+CYCLE_BUDGET = 25200
 _BUDGET = {"left": None}
 
 
@@ -700,7 +709,11 @@ def complete(llm_cfg, system, user, timeout=None, schema=None):
         _BUDGET["left"] -= time.monotonic() - _t0
     _note_call(llm_cfg, body, schema, _t0, out)
     choice = out["choices"][0]
-    text = choice["message"]["content"]
+    text = choice["message"]["content"] or ""
+    # THINKING (2026-11-29): the server returns it apart, as
+    # reasoning_content; only the answer is riffle's reply. It still counts
+    # against max_tokens, so it counts in what a cut-off is judged by.
+    thought = choice["message"].get("reasoning_content") or ""
 
     # RAISE ON TRUNCATION, with the real reason.
     #
@@ -714,10 +727,18 @@ def complete(llm_cfg, system, user, timeout=None, schema=None):
     # Observed 2026-10-21: 9,972 characters returned, which is 3,000 tokens
     # at this model's ratio, exactly the configured ceiling. A whole cycle's
     # work was lost and the log blamed the model's formatting.
+    if choice.get("finish_reason") == "length" and not text.strip() and thought:
+        # Cut off while still thinking: there is no answer to shorten, and
+        # asking again for a shorter one would think as long. Not a CutOff,
+        # so _complete_cutting does not retry it.
+        raise ValueError(
+            f"the model hit its {body.get('max_tokens')}-token ceiling while "
+            f"still thinking ({len(thought)} chars of thinking, no answer). Raise "
+            f"llm.composer.max_tokens, or lower the effort in llama-composer.service.")
     if choice.get("finish_reason") == "length":
         # WHAT FILLED IT. On 2026-10-23 a 4,000-token cutoff came back as
         # 4,175 chars: about one character a token, where this model writes
-        # ~3.5. Thinking is off at the server, so that points at a run of
+        # ~3.5. Thinking was off at the server, so that points at a run of
         # whitespace or a repeated token (a JSON grammar permits unlimited
         # whitespace between tokens), not at a body that was simply too
         # long. The message only kept the length, so one event could not
@@ -727,15 +748,19 @@ def complete(llm_cfg, system, user, timeout=None, schema=None):
         ws = sum(c.isspace() for c in t) / len(t) if t else 0.0
         usage = out.get("usage") or {}
         ntok = usage.get("completion_tokens") or body.get("max_tokens")
+        # The thinking's tokens are in completion_tokens: its characters go
+        # in too, or a long think beside a short answer reads as a loop.
+        _all = len(t) + len(thought)
         raise CutOff(
             f"the model hit its {body.get('max_tokens')}-token ceiling and "
-            f"was cut off mid-output ({len(t)} chars, "
-            f"{len(t) / max(1, ntok):.1f} chars/token, {ws:.0%} whitespace; "
+            f"was cut off mid-output ({len(t)} chars"
+            + (f" after {len(thought)} of thinking" if thought else "")
+            + f", {_all / max(1, ntok):.1f} chars/token, {ws:.0%} whitespace; "
             f"ends {t[-120:]!r}). Under ~2 chars/token or mostly whitespace "
             f"means the model looped, not that the body was too long. "
             f"Otherwise raise llm.composer.max_tokens, or the body being "
             f"written is too long for one call.",
-            len(t), len(t) / max(1, ntok), ws, body.get("max_tokens"), text=t)
+            len(t), _all / max(1, ntok), ws, body.get("max_tokens"), text=t)
     return text
 
 
@@ -790,7 +815,7 @@ def shorten_title(llm_cfg, title, limit=TITLE_LIMIT, tries=4, log=None):
                 llm_cfg,
                 "You rewrite titles. You reply with the rewritten title and "
                 "nothing else: no quotes, no preamble, no explanation.",
-                ask, timeout=180)
+                ask, timeout=1800)     # 180 until 2026-11-29: the composer now thinks first
         except Exception as e:
             if log:
                 log(f"title rewrite attempt {attempt} could not reach the "

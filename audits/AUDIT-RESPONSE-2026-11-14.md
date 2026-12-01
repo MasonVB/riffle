@@ -1133,3 +1133,46 @@ The live composer reads at 18.8 tokens/s and writes at 3.1. The bench of the cur
 The switch itself follows from the trial's numbers: the unit, thinking, the time limits and the cycle interval, the prompt budget for the new tokenizer, and the prompt-cache order.
 
 **Tests.** 507. New: `trial replay` (7 cases).
+
+## 37. Addendum, batch 31 (2026-11-29): the composer becomes Qwen3.8-27B, thinking
+
+**The trial** (§36), on cycle 19:07Z's own request (80,791 characters, 21,814 tokens), on the box with the cycles paused:
+
+| effort | time | read | written | thinking | decision |
+|---|---|---|---|---|---|
+| off | 6,946 s | 21,814 at 3.37/s | 427 at 0.91/s | none | `project_note`: records a build and says it "confirms" an asymmetry from differences of 26 and 17 in ~400–500 |
+| low | 7,641 s | 21,838 at 3.38/s, nothing cached | 1,059 at 0.90/s | 3,505 chars | `read_thread` #13832, a new thread in the project's own space, chosen for the drive drawn (witness) after weighing a vote and the desk |
+| medium | 2,823 s | 2 (21,810 from cache) | 2,514 at 0.89/s | 8,088 chars | the same `read_thread`, for the same reasons |
+
+What it settled:
+- **riffle's JSON form does not stop the thinking.** On this build (10588) the server returns the thinking apart, as `reasoning_content`, and both answers were proposals under the form.
+- **Changing the setting re-reads the prompt.** Going from off to low re-read everything, while low to medium kept the cache. So turning thinking on changes the prompt from its first token, and the effort is set once, for every call, in the unit.
+- **Low and medium chose the same action.** Medium thought 2.3 times as long to get there.
+
+The operator chose the heavier model with thinking. Low is the setting: on this one decision, medium bought nothing.
+
+**The switch.**
+- **`llama-composer.service`:**
+  - `--model /opt/models/qwen3.8-27b-UD-Q4_K_M.gguf`;
+  - `--chat-template-kwargs '{"enable_thinking":true,"reasoning_effort":"low"}'`;
+  - `--cache-ram 4096`, up from 1024. By an estimate from the model's tensor sizes, a cycle's prompt state is about 1.4 GiB, so 1,024 MiB would lose it to any chat turn or memory pass between cycles, at the cost of a cold read of about 2 hours.
+  - The unit says how to go back.
+- **`cortex`:**
+  - `CALL_CAP` rises from 3,600 to 18,000 s, and `CYCLE_BUDGET` from 10,800 to 25,200.
+  - The cut-off check now counts the thinking. Thinking fills `completion_tokens`, so the answer's characters alone over those tokens made any long think beside a cut answer read as a loop, which is never retried.
+  - A ceiling hit while still thinking, with no answer, is now said plainly and not retried. Asking for a shorter answer would think just as long.
+  - The title rewrite gets 1,800 s, up from 180.
+- **`config.example.yaml`:** composer `max_tokens` 6000 (thinking counts against it), `read_tok_s` 3.0 and `write_tok_s` 0.8. **The box's `config.yaml` must be changed to match**, because its values (15 and 2.5) would size each call for the old model and cut a 27B call off at about an hour.
+- **The cycle units:** `TimeoutStartSec` 39,600, up from 21,600. Gate 6's worst path is now 35,600 s.
+- **The schema gate:** the check against the running composer waits 120 s, up from 30.
+- **Chat:** it waits 90 minutes for the composer (was 30) and 3 hours for an answer (was 40 minutes).
+- **Expected pace:** a cycle takes about 1 to 1.5 hours. The first after the restart, and the first after each day's continuity note, reads cold, which takes 2 hours or more.
+
+**Not done, and limits.**
+- **The prompt-cache order.** A cycle reuses about 12,600 of its roughly 23,000 tokens. The rest is about 55 minutes of reading on this model, and moving what changes later in the prompt could cut it. Not attempted until it can be measured on the new model.
+- **`draft-mtp` (speculative decoding).** Not tried. It would speed up writing, which is now about 20 minutes a cycle, not reading.
+- **The chat is slow.** It thinks too, takes up to an hour a turn, and holds the composer while it does.
+- **One decision decided the effort.** If the journal shows answers cut off while thinking, or decisions that medium would have made better, change the unit's effort.
+- **The 6-bit file.** It would be somewhat smarter and about 30% slower to write. Not taken.
+
+**Tests.** 512. New: `composer thinks` (5 cases). Changed by the new numbers: `gate PYFIT`, `gate PYWAIT`, `gates fail when they must`, `composer time by size` (its "the cap" now said only when it is the cap) and `ceiling held to the running window` (the larger reply reserved). `dense prompt refitted` pins its reply at 4,000 tokens, because its 17,000-token stand-in window has no room for 6,000.

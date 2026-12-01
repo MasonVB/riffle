@@ -196,7 +196,7 @@ class ComposerLock:
         self.release()
 
 
-def stream_completion(llm_cfg, messages, on_delta, timeout=2400, meta=None):
+def stream_completion(llm_cfg, messages, on_delta, timeout=10800, meta=None):
     """POST to llama-server with stream=true and feed deltas to on_delta."""
     body = json.dumps({
         "messages": messages,
@@ -554,9 +554,12 @@ def answer(state, cfg, question, day):
     mid = state.say("agent", "", done=False)
     started = time.monotonic()          # durations only (L17)
     lock = ComposerLock(os.path.join(os.path.expanduser(cfg["data_dir"]), "composer.lock"))
-    if not lock.acquire(blocking=True, timeout=1800):
+    # 90 minutes, and 3 hours to answer (were 30 minutes and 40): since
+    # 2026-11-29 the composer is Qwen3.8-27B, thinking first, and one cycle
+    # holds it for about an hour and a half.
+    if not lock.acquire(blocking=True, timeout=5400):
         state.append_delta(mid, "(the wake cycle is using the model and did not finish "
-                                "within 30 minutes — try again shortly)")
+                                "within 90 minutes — try again later)")
         state.finish(mid, {"elapsed_s": int(time.monotonic() - started)})
         return mid
     _extract_args = None

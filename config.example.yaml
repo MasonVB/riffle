@@ -54,17 +54,25 @@ llm:
     #
     # cortex.complete now raises on finish_reason == "length", so the next
     # time this binds it will say so rather than blaming the JSON.
-    max_tokens: 4000
+    #
+    # 6000 (2026-11-29): the composer is Qwen3.8-27B, thinking at low effort
+    # first, and the thinking counts against this. On cycle 19:07Z's request
+    # low thought ~3,500 characters (~900 tokens) and medium ~8,100; a post
+    # runs to ~1,250 tokens. The fit gate (update.sh gate 4) holds it inside
+    # the window with the worst prompt.
+    max_tokens: 6000
     temperature: 0.7
     # How fast this box's composer reads an uncached prompt and writes, in
     # tokens a second. Each call's time limit is sized from these and the
-    # call (agent/cortex.py, call_timeout), up to an hour, all of a cycle's
-    # calls sharing three hours. Measured 2026-11-19 (the figures report,
-    # THE COMPOSER): read 19.6, write 3.2; these sit below that so a slow
-    # call is not cut off. Lower them if a call times out while still
-    # writing; the error now says what it had and why.
-    read_tok_s: 15
-    write_tok_s: 2.5
+    # call (agent/cortex.py, call_timeout), up to five hours, all of a
+    # cycle's calls sharing seven. Measured 2026-11-28 for Qwen3.8-27B on
+    # cycle 19:07Z's request (agent.trial): read 3.37, write 0.90 with ~22,000
+    # tokens behind it; these sit below that so a slow call is not cut off.
+    # The Qwen3.6-35B-A3B before it: read 19.6, write 3.2 (set 15 and 2.5).
+    # Lower them if a call times out while still writing; the error says
+    # what it had and why.
+    read_tok_s: 3.0
+    write_tok_s: 0.8
   triage:
     url: http://127.0.0.1:8081
     max_tokens: 400

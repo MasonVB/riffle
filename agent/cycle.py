@@ -917,7 +917,7 @@ def _main():
     #
     # Waiting is the honest answer: a forced run was asked for deliberately,
     # so it should queue behind the running cycle rather than race it. The
-    # wait is bounded well inside TimeoutStartSec (21600s; gate 6 sums it).
+    # wait is bounded well inside TimeoutStartSec (39600s; gate 6 sums it).
     #
     # IN THE QUEUE, NOT POLLING (2026-11-19). This tried the lock every ten
     # seconds. The timer's next wake starts the moment a cycle ends (its five

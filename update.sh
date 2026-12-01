@@ -584,7 +584,8 @@ try:
                                   data=_body, method="POST",
                                   headers={"Content-Type": "application/json"})
     try:
-        urllib.request.urlopen(_req, timeout=30).read()
+        # 120 s (was 30): the 27B reads the template at ~3.4 tokens a second.
+        urllib.request.urlopen(_req, timeout=120).read()
         print("  the running composer accepted the schema (its own converter)")
     except urllib.error.HTTPError as e:
         _msg = e.read().decode("utf-8", "replace")[:300]
@@ -643,8 +644,8 @@ try:
         # 2026-11-21: a composer call's limit is sized from the call, up to
         # CALL_CAP, and a cycle's calls share CYCLE_BUDGET between them.
         ("agent/cortex.py", "def complete(llm_cfg, system, user, timeout=None, schema=None):"),
-        ("agent/cortex.py", "CALL_CAP = 3600"),
-        ("agent/cortex.py", "CYCLE_BUDGET = 10800"),
+        ("agent/cortex.py", "CALL_CAP = 18000"),
+        ("agent/cortex.py", "CYCLE_BUDGET = 25200"),
         ("agent/cycle.py", "cortex.set_budget(cortex.CYCLE_BUDGET)"),
         ("agent/memory.py", "timeout=900)"),
         ("agent/cycle.py", "time.monotonic() - _rt0 > 360:"),
@@ -685,7 +686,8 @@ try:
             # The memory pass's two composer calls, the main call and its
             # cut-off retry, and the rewrite and its retry: six calls that
             # were counted at 1,800 s each. They now share one budget.
-            ("every composer call one cycle makes, between them (cortex.CYCLE_BUDGET)", 10800),
+            # 25,200 since 2026-11-29: the composer is Qwen3.8-27B with thinking.
+            ("every composer call one cycle makes, between them (cortex.CYCLE_BUDGET)", 25200),
             ("the composer lock before the main call", 1200),
             # Both can be asked once more, shorter, when cut off
             # (_complete_cutting: A8, and U8 for the rewrite), which this

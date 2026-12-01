@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp composer (MoE, writes)
+Description=llama.cpp composer (Qwen3.8-27B, thinks, writes)
 After=network-online.target
 # After= only orders; without Wants= the target is never pulled in, so
 # the unit can start before the network is actually up.
@@ -83,14 +83,43 @@ Group=riffle
 # 8 (default 32): a cycle makes about five, and only the latest cycle's are
 # any use, so this keeps a quarter of the checkpoint memory the default
 # allows, whatever one checkpoint weighs (this build does not log it).
+#
+# QWEN3.8-27B, THINKING AT LOW EFFORT (2026-11-29; the operator's decision,
+# "get riffle as smart as we can"). Was Qwen3.6-35B-A3B (/opt/models/
+# composer.gguf, a mixture of experts with ~3B active) with thinking off.
+# Measured on this box, 4-bit (UD-Q4_K_M, 15.4 GiB), on cycle 19:07Z's own
+# request replayed by agent.trial (2026-11-28):
+#   thinking off  6,946 s: read 21,814 tokens at 3.37/s, wrote 427 at 0.91/s
+#   low           7,641 s cold: thinking 3,505 chars, 1,059 tokens written
+#   medium        2,823 s from the cache: thinking 8,088 chars, 2,514 written
+# Low and medium chose the same action; thinking off chose another and
+# overclaimed from a difference inside the noise. The 35B-A3B read at ~19
+# tokens a second and wrote at ~3, so a cycle is now ~1-1.5 h, not ~14 min.
+#
+# ONE EFFORT FOR EVERY CALL, SET HERE. Turning thinking on or off changes the
+# prompt from its first token (the trial re-read all 21,838 tokens going from
+# off to low; low to medium kept 21,810 from the cache), so it is never set
+# per request.
+#
+# --cache-ram 4096 (was 1024). An estimate, not a measurement: if this model
+# keeps ~64 KiB of attention cache a token (one layer in four attending, as
+# the 35B-A3B did, with 4 key/value heads of 256, read from its tensor
+# sizes), a cycle's ~22,000-token prompt is ~1.4 GiB, which 1,024 MiB cannot
+# hold, and a chat turn or the memory pass between cycles would cost the
+# next cycle a cold read of ~2 hours. The box has ~40 GB to spare.
+#
+# THE WAY BACK: --model /opt/models/composer.gguf with
+# --chat-template-kwargs '{"enable_thinking":false}', and config.yaml's
+# llm.composer read_tok_s 15, write_tok_s 2.5, max_tokens 4000.
 ExecStart=/opt/llama.cpp/build/bin/llama-server \
-  --model /opt/models/composer.gguf \
+  --model /opt/models/qwen3.8-27b-UD-Q4_K_M.gguf \
   --host 127.0.0.1 --port 8080 \
   --ctx-size 49152 --threads 6 --threads-batch 6 \
   --batch-size 512 --ubatch-size 128 \
   --checkpoint-min-step 512 --ctx-checkpoints 8 \
-  --parallel 1 --kv-unified --chat-template-kwargs '{"enable_thinking":false}' \
-  --cache-ram 1024 --cache-reuse 256 --slots --no-webui
+  --parallel 1 --kv-unified \
+  --chat-template-kwargs '{"enable_thinking":true,"reasoning_effort":"low"}' \
+  --cache-ram 4096 --cache-reuse 256 --slots --no-webui
 Restart=always
 RestartSec=10
 Nice=0

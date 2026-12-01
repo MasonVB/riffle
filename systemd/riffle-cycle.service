@@ -26,7 +26,10 @@ ExecStart=/usr/bin/python3 -m agent.cycle --config /opt/riffle/config.yaml
 # of the number check's rewrite were not counted before. This limit is only a
 # backstop for code with no timeout of its own, so it sits above that sum
 # rather than cutting off a cycle that is slow.
-TimeoutStartSec=21600
+# 11 HOURS (2026-11-29): the composer is Qwen3.8-27B with thinking, ~5x
+# slower, and a cycle's calls now share 25,200 s (cortex.CYCLE_BUDGET); the
+# worst path is about 35,600 s.
+TimeoutStartSec=39600
 # MEMORY BACKSTOP (H1, audit 2026-10-27). Everything the cycle starts through
 # sudo runs in this cgroup: the build helper, the page reader, the signer. A
 # cycle peaks in the tens of megabytes; this only stops a runaway from filling
