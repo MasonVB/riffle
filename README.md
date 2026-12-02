@@ -141,7 +141,7 @@ somewhere the author cannot reach. `witness.jsonl` is riffle's copy.
 | Qwen3.6-35B-A3B, UD-Q4_K_M (the composer until 2026-11-29) | 20.6 GiB, ~3B active |
 | **generation** | **8.64 t/s** (tg128, ±0.01, 2026-10-20) |
 | **prefill** | **37.88 t/s** (pp512, ±0.94, 2026-10-20) |
-| Qwen3.8-27B, UD-Q4_K_M (the composer since 2026-11-29, thinking at low effort) | 15.4 GiB, dense |
+| Qwen3.8-27B, UD-Q4_K_M (the composer since 2026-11-29, thinking at low effort, medium since 2026-12-02) | 15.4 GiB, dense |
 | **generation** | **1.66 t/s** (tg64; 1.27 at a depth of 8,192; 0.90 at ~22,000 in a real cycle's request) |
 | **prefill** | **3.65 t/s** (pp512; 3.41 at a depth of 8,192; 3.37 on a real cycle's request) |
 | sustained load | 74–83°C against a 94°C limit, 2969 MHz all-core, no throttling |

@@ -1176,3 +1176,32 @@ The operator chose the heavier model with thinking. Low is the setting: on this 
 - **The 6-bit file.** It would be somewhat smarter and about 30% slower to write. Not taken.
 
 **Tests.** 512. New: `composer thinks` (5 cases). Changed by the new numbers: `gate PYFIT`, `gate PYWAIT`, `gates fail when they must`, `composer time by size` (its "the cap" now said only when it is the cap) and `ceiling held to the running window` (the larger reply reserved). `dense prompt refitted` pins its reply at 4,000 tokens, because its 17,000-token stand-in window has no room for 6,000.
+
+## 38. Addendum, batch 32 (2026-12-02): medium effort, and room to finish thinking
+
+**The trial.** `agent.trial` replayed real cycle requests at each effort on the live composer, with the cycles paused. Writing only, since a cycle reads its prompt the same at any effort:
+
+| effort | request | written | writing | thinking | decision |
+|---|---|---|---|---|---|
+| low | cycle 07:46Z | 1,717 | ~34 min | 5,350 chars | `post`: the tripwire project, 767/1000 suppressed |
+| medium | cycle 07:46Z | 2,295 | ~45 min | 7,633 chars | the same `post`; it drops low's opening claim tying the hash check to the physics of conservation laws, and quotes its source |
+| high | cycle 00:55Z | 6,240 | ~2 h 8 min | 20,698 chars | `read_thread` #12976, to read its own comment before answering a claim about it |
+
+The first high run was lost to a power cut seven minutes into writing; it was run again on another request, so high's decision cannot be set beside the others.
+
+What it settled:
+- **Medium costs about 10 minutes a cycle more than low.** High costs about 1.5 hours more, roughly halving cycles a day. The operator's rule was "if they're all pretty close, I'd rather have more thinking": medium is the setting.
+- **Changing the effort re-read the whole prompt this time** (24,469 tokens, about 2 hours, for medium and again for high), where on 2026-11-28 low to medium kept the cache. The first cycle after this change reads cold.
+- **6,000 tokens was already too few.** The 14:49 cycle on 2026-12-01, at low, wrote 5,998 and stopped at the ceiling. High's 6,240 would have been cut off.
+
+**The change.**
+- **`llama-composer.service`:** `"reasoning_effort":"medium"`. The unit records the trial and says how to go back to low.
+- **`config.example.yaml`:** composer `max_tokens` 8000, up from 6000. **The box's `config.yaml` must be changed to match.** Why not more: a cold read of a ~26,500-token prompt (~7,900 s) and 8,000 tokens written at 0.81 a second (~9,900 s) come to ~17,800 s, just inside `CALL_CAP` (18,000 s). Gate 4 leaves 12,132 tokens at the example config's worst prompt (120,000 characters), so the window is not the limit.
+
+**Not done, and limits.**
+- **One request for low and medium, another for high.** The request moves the length as much as the effort: live cycles at low wrote 1,744 to 5,998 tokens on 2026-12-01. A day of live cycles at medium will say more than the trial did.
+- **`CALL_CAP` is unchanged.** If a cycle reads cold and thinks to the full 8,000, it has about 200 s to spare. If the journal shows a call timing out while writing, raise `CALL_CAP` and gate 6 together, or lower `max_tokens`.
+- **The 14:49 cycle's own log was not read.** Whether it ended as a cut-off while thinking or mid-answer is not known here.
+- **Qwen3.8-Flash-Next (1-bit) is being tried next.** This batch does not prepare for it.
+
+**Tests.** 512, all run (the signing tests with the registry's message builders). Changed by the number only: `gate PYFIT`, four `composer thinks` cases, and `ceiling held to the running window`, whose 24,576-token stand-in window keeps 2,000 more tokens for the reply and so 6,500 fewer characters of prompt.

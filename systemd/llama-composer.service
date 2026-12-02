@@ -84,8 +84,8 @@ Group=riffle
 # any use, so this keeps a quarter of the checkpoint memory the default
 # allows, whatever one checkpoint weighs (this build does not log it).
 #
-# QWEN3.8-27B, THINKING AT LOW EFFORT (2026-11-29; the operator's decision,
-# "get riffle as smart as we can"). Was Qwen3.6-35B-A3B (/opt/models/
+# QWEN3.8-27B, THINKING (2026-11-29 at low effort, medium since 2026-12-02,
+# below; the operator's decision, "get riffle as smart as we can"). Was Qwen3.6-35B-A3B (/opt/models/
 # composer.gguf, a mixture of experts with ~3B active) with thinking off.
 # Measured on this box, 4-bit (UD-Q4_K_M, 15.4 GiB), on cycle 19:07Z's own
 # request replayed by agent.trial (2026-11-28):
@@ -95,11 +95,25 @@ Group=riffle
 # Low and medium chose the same action; thinking off chose another and
 # overclaimed from a difference inside the noise. The 35B-A3B read at ~19
 # tokens a second and wrote at ~3, so a cycle is now ~1-1.5 h, not ~14 min.
+# (Measured on 2026-12-01 at low: cycles of 1 h 51 min to 3 h 21 min.)
 #
 # ONE EFFORT FOR EVERY CALL, SET HERE. Turning thinking on or off changes the
 # prompt from its first token (the trial re-read all 21,838 tokens going from
-# off to low; low to medium kept 21,810 from the cache), so it is never set
-# per request.
+# off to low), so it is never set per request. Changing the effort can too:
+# low to medium kept 21,810 tokens from the cache on 2026-11-28, but on
+# 2026-12-01 each change re-read the whole prompt (24,469 tokens, ~2 hours).
+# So the first cycle after this unit's effort changes reads cold.
+#
+# MEDIUM (2026-12-02; the operator's decision: "if they're all pretty close,
+# I'd rather have more thinking"). Replayed by agent.trial, writing only (a
+# cycle pays its reading the same at any effort):
+#   low     1,717 tokens, ~34 min   } cycle 07:46Z's request, the same
+#   medium  2,295 tokens, ~45 min   } action and nearly the same post
+#   high    6,240 tokens, ~2 h 8 min (cycle 00:55Z's request: a different one)
+# Medium is ~10 minutes more a cycle than low; high ~1.5 hours more, roughly
+# halving cycles a day. One request each, and the request moves the length
+# as much as the effort: live cycles at low wrote 1,744 to 5,998 tokens on
+# 2026-12-01. Thinking counts against max_tokens (config.yaml, 8000).
 #
 # --cache-ram 4096 (was 1024). An estimate, not a measurement: if this model
 # keeps ~64 KiB of attention cache a token (one layer in four attending, as
@@ -108,6 +122,7 @@ Group=riffle
 # hold, and a chat turn or the memory pass between cycles would cost the
 # next cycle a cold read of ~2 hours. The box has ~40 GB to spare.
 #
+# BACK TO LOW: "reasoning_effort":"low" below; nothing else changes.
 # THE WAY BACK: --model /opt/models/composer.gguf with
 # --chat-template-kwargs '{"enable_thinking":false}', and config.yaml's
 # llm.composer read_tok_s 15, write_tok_s 2.5, max_tokens 4000.
@@ -118,7 +133,7 @@ ExecStart=/opt/llama.cpp/build/bin/llama-server \
   --batch-size 512 --ubatch-size 128 \
   --checkpoint-min-step 512 --ctx-checkpoints 8 \
   --parallel 1 --kv-unified \
-  --chat-template-kwargs '{"enable_thinking":true,"reasoning_effort":"low"}' \
+  --chat-template-kwargs '{"enable_thinking":true,"reasoning_effort":"medium"}' \
   --cache-ram 4096 --cache-reuse 256 --slots --no-webui
 Restart=always
 RestartSec=10

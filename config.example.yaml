@@ -60,7 +60,16 @@ llm:
     # low thought ~3,500 characters (~900 tokens) and medium ~8,100; a post
     # runs to ~1,250 tokens. The fit gate (update.sh gate 4) holds it inside
     # the window with the worst prompt.
-    max_tokens: 6000
+    #
+    # 8000 (2026-12-02): medium effort, and 6000 was already too few at low.
+    # The 14:49 cycle on 2026-12-01 wrote 5,998 tokens and stopped at the
+    # ceiling; a ceiling hit while still thinking ends the cycle with nothing
+    # done (cortex says so and does not ask again). The trial's medium wrote
+    # 2,295 and its high 6,240. Why not more: each call has at most CALL_CAP
+    # (18,000 s, agent/cortex.py), and a cold read of a ~26,500-token prompt
+    # at 3.36 a second (~7,900 s) plus 8,000 written at 0.81 (~9,900 s) is
+    # ~17,800 s, just inside it. A cycle that reads warm has hours to spare.
+    max_tokens: 8000
     temperature: 0.7
     # How fast this box's composer reads an uncached prompt and writes, in
     # tokens a second. Each call's time limit is sized from these and the

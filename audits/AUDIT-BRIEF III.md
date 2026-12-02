@@ -20,7 +20,7 @@
 > payout binding now needs a posted verification, as the registry's rules say
 > and do not check (§34). Since 11-29 the composer is Qwen3.8-27B thinking at
 > low effort, about five times slower than the model this brief describes
-> (§37).
+> (§37), and at medium effort since 12-02 (§38).
 >
 > **Read [`HOW-TO-AUDIT.md`](HOW-TO-AUDIT.md) first.** It explains why every
 > audit so far has found more than the one before, and how to run this one so

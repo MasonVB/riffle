@@ -175,7 +175,7 @@ These are named in the response document but not fixed:
 - **`cycle.restless` sees one subject at a time.** It counts by project, listing or post, so a fixation spread across a theme is invisible to it. Since batch 25 an action refused ten times in a day for one reason is also taken out of the choices for six hours (`cycle.refusal_lockouts`); a fixation that varies its refusals is invisible to that too.
 - **Old long-term lessons have no recorded sources.** Those written before 2026-11-23 cannot be demoted when their notes are retired.
 - **Margins:**
-  - since 2026-11-29 the composer is Qwen3.8-27B with thinking (response §37): about 3.4 tokens a second read and 0.9 written, one call up to 18,000 s, a cycle's calls 25,200 between them, the units 39,600;
+  - since 2026-11-29 the composer is Qwen3.8-27B with thinking, at medium effort since 2026-12-02 (response §37, §38): about 3.4 tokens a second read and 0.9 written, one call up to 18,000 s, a cycle's calls 25,200 between them, the units 39,600;
   - the system prompt is about 32,600 of a 120,000-character ceiling.
 - **The composer.** A hung composer holds a call for up to five hours, and the speeds behind each call's limit (3.0 and 0.8 tokens/s) rest on one trial (response §37).
 
@@ -186,6 +186,6 @@ These are named in the response document but not fixed:
 1. This page.
 2. `AUDIT-BRIEF III.md`: what riffle is, how it is laid out, what the checks cover, the operator's decisions, and what would be most valuable. State as of 2026-11-23 (23,300 lines, 346 tests). It replaces `AUDIT-BRIEF II.md` (2026-11-09), which is history.
 3. `AUDIT-2026-11-10.md` and `AUDIT-2026-11-14-second-pass.md`: the last full code audit.
-4. `AUDIT-RESPONSE-2026-11-14.md`: the status of every finding (§22) and every change since, batch by batch (§9–37).
+4. `AUDIT-RESPONSE-2026-11-14.md`: the status of every finding (§22) and every change since, batch by batch (§9–38).
 5. `AUDIT-COMMUNICATIONS-2026-11-20.md`: the first audit of behaviour.
 6. History: `AUDIT-BRIEF II.md` (2026-11-09), and `AUDIT-BRIEF.md`, `AUDIT-RESPONSE.md` and `riffle-audit-verification.md`, from the first round.
