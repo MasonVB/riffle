@@ -221,6 +221,15 @@ def _props(url):
         return None
 
 
+def _unit_build(path, default="/opt/llama.cpp"):
+    """The llama.cpp checkout a unit runs its server from (ExecStart=
+    <checkout>/build/bin/llama-server), or `default` if it cannot be read.
+    Since 2026-12-02 the composer runs from /opt/llama.cpp-next and
+    llama-triage from /opt/llama.cpp."""
+    m = re.search(r"^ExecStart=(\S+)/build/bin/llama-server", _read(path) or "", re.M)
+    return m.group(1) if m else default
+
+
 def _unit_flags(path):
     text = _read(path) or ""
     text = " ".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
@@ -321,8 +330,10 @@ def report(state, cfg):
         f = _unit_flags(os.path.join(here, "systemd", "llama-composer.service"))
         if f:
             say("  repository unit: " + ", ".join(f"--{k} {v}" for k, v in f.items()))
-        say(f"  llama.cpp at {_git_head('/opt/llama.cpp')}; max_tokens {comp.get('max_tokens')}, "
-            f"temperature {comp.get('temperature')}")
+        build = _unit_build("/etc/systemd/system/llama-composer.service")
+        say(f"  llama.cpp at {_git_head(build)}"
+            + (f" ({build})" if build != "/opt/llama.cpp" else "")
+            + f"; max_tokens {comp.get('max_tokens')}, temperature {comp.get('temperature')}")
         rows = _q(state, "SELECT * FROM composer_calls WHERE at > ? ORDER BY id", (_utc(24),))
         if not rows:
             say("  no model calls recorded in the last 24 h (recording began 2026-11-15)")

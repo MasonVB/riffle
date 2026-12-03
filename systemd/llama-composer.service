@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp composer (Qwen3.8-27B, thinks, writes)
+Description=llama.cpp composer (Qwen3.8-Flash-Next 1-bit, thinks, writes)
 After=network-online.target
 # After= only orders; without Wants= the target is never pulled in, so
 # the unit can start before the network is actually up.
@@ -10,6 +10,33 @@ User=riffle
 Group=riffle
 # -t 6 = one thread per physical core. The 8500T has no SMT, so 6 is the
 # ceiling and oversubscribing costs throughput.
+#
+# QWEN3.8-FLASH-NEXT, 1-BIT (UD-IQ1_M), THINKING AT XHIGH (2026-12-02; the
+# operator's decision). A mixture of experts, 125B with 6B active, plus a
+# 51B n-gram lookup table. The download is three pieces in
+# /opt/models/flash-next: 10.9 MB of metadata (--model names it; llama.cpp
+# finds the rest by name), 39.2 GB of weights, and the table, 28.8 GB at
+# 4 bits. 68 GB does not fit in 62 GiB, and the server says so at start
+# ("failed to fit params to free device memory"); it runs anyway: the table
+# is read from the NVMe a row at a time (--lazy-mode, on by default for
+# tensors over 4 GiB) and the kernel keeps what it can of the rest.
+# Measured on this box by agent.trial on cycle 10:25Z's request, with
+# llama-triage running beside it as it always is:
+#   read 23,876 tokens at 12.09/s (~33 min cold; the 27B took ~2 hours)
+#   low     3,146 tokens at 3.69/s, ~14 min  } all three: the same comment,
+#   medium  1,086 tokens at 3.75/s,  ~5 min  } to the same reply on #12976,
+#   xhigh   2,176 tokens at 3.71/s, ~10 min  } each checked for repeating
+# The effort barely set the length on that request (low thought longest),
+# and xhigh costs minutes, so it is xhigh. Unsloth's own figures for this
+# quant: it picks the full model's top token 79.7% of the time.
+# IT NEEDS THE NEWER BUILD, /opt/llama.cpp-next (b12932+16, commit 18264f8):
+# /opt/llama.cpp is too old for this model and stays for llama-triage.
+# Sampling is as tested (riffle sends temperature 0.7; top-k 40, top-p
+# 0.95, min-p 0.05 are the server's defaults), not Unsloth's suggested
+# 1.0 / 20 / 0.95: the trial is what was seen to work.
+# --batch-size 2048 --ubatch-size 512 are this build's defaults, as the
+# trial ran (the 27B had 512 / 128). Each expert's weights are read once per
+# micro-batch, so a mixture of experts reads prompts faster in larger ones.
 # NO --mlock, AND --cache-ram 1024 (was 3072), from 2026-10-25. The box had
 # reset itself 11 times in six days, every boot ending abruptly with nothing
 # in the kernel log, five of them mid prompt-processing or generation and
@@ -84,7 +111,8 @@ Group=riffle
 # any use, so this keeps a quarter of the checkpoint memory the default
 # allows, whatever one checkpoint weighs (this build does not log it).
 #
-# QWEN3.8-27B, THINKING (2026-11-29 at low effort, medium since 2026-12-02,
+# THE 27B BEFORE IT, kept as history and as the way back.
+# QWEN3.8-27B, THINKING (2026-11-29 at low effort, medium 2026-12-02,
 # below; the operator's decision, "get riffle as smart as we can"). Was Qwen3.6-35B-A3B (/opt/models/
 # composer.gguf, a mixture of experts with ~3B active) with thinking off.
 # Measured on this box, 4-bit (UD-Q4_K_M, 15.4 GiB), on cycle 19:07Z's own
@@ -120,20 +148,23 @@ Group=riffle
 # the 35B-A3B did, with 4 key/value heads of 256, read from its tensor
 # sizes), a cycle's ~22,000-token prompt is ~1.4 GiB, which 1,024 MiB cannot
 # hold, and a chat turn or the memory pass between cycles would cost the
-# next cycle a cold read of ~2 hours. The box has ~40 GB to spare.
+# next cycle a cold read of ~2 hours. Kept for Flash-Next untried: its
+# cache's weight a token is not known here, and a cold read is ~33 minutes.
 #
-# BACK TO LOW: "reasoning_effort":"low" below; nothing else changes.
-# THE WAY BACK: --model /opt/models/composer.gguf with
-# --chat-template-kwargs '{"enable_thinking":false}', and config.yaml's
-# llm.composer read_tok_s 15, write_tok_s 2.5, max_tokens 4000.
-ExecStart=/opt/llama.cpp/build/bin/llama-server \
-  --model /opt/models/qwen3.8-27b-UD-Q4_K_M.gguf \
+# THE WAY BACK TO THE 27B: ExecStart=/opt/llama.cpp/build/bin/llama-server,
+# --model /opt/models/qwen3.8-27b-UD-Q4_K_M.gguf, --batch-size 512
+# --ubatch-size 128, "reasoning_effort":"medium", and config.yaml's
+# llm.composer read_tok_s 3.0, write_tok_s 0.8, max_tokens 8000.
+# FLASH-NEXT'S EFFORTS are xhigh, medium and low. Its template turns "high"
+# into "xhigh" and refuses anything else, so a wrong word stops every call.
+ExecStart=/opt/llama.cpp-next/build/bin/llama-server \
+  --model /opt/models/flash-next/Qwen3.8-Flash-Next-UD-IQ1_M-00001-of-00003.gguf \
   --host 127.0.0.1 --port 8080 \
   --ctx-size 49152 --threads 6 --threads-batch 6 \
-  --batch-size 512 --ubatch-size 128 \
+  --batch-size 2048 --ubatch-size 512 \
   --checkpoint-min-step 512 --ctx-checkpoints 8 \
   --parallel 1 --kv-unified \
-  --chat-template-kwargs '{"enable_thinking":true,"reasoning_effort":"medium"}' \
+  --chat-template-kwargs '{"enable_thinking":true,"reasoning_effort":"xhigh"}' \
   --cache-ram 4096 --cache-reuse 256 --slots --no-webui
 Restart=always
 RestartSec=10
@@ -141,8 +172,8 @@ Nice=0
 LimitMEMLOCK=infinity
 # Protected, not immune (Q2/L24, audit 2026-10-27): llama-triage is killed
 # first in a squeeze. No MemoryMax here: this service legitimately holds
-# ~26-30 GB including the model's page cache, and the kernel reclaims that
-# cache itself. Killing it in a true emergency still beats a hung box.
+# most of the box in the model's page cache (Flash-Next's files are 68 GB),
+# and the kernel reclaims that cache itself. Killing it in a true emergency still beats a hung box.
 OOMScoreAdjust=-500
 
 [Install]

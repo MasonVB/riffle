@@ -82,6 +82,12 @@ cmake --build build --config Release -j6
 
 `GGML_NATIVE=ON` compiles for this exact CPU and picks up AVX2/FMA. ~15 min.
 
+**Two builds since 2026-12-02.** The composer, Qwen3.8-Flash-Next, needs a
+newer llama.cpp than the triage model runs on, so it has its own checkout at
+`/opt/llama.cpp-next` (b12932+16, commit 18264f8), built the same way with
+`--target llama-server llama-bench`. `systemd/llama-composer.service` runs
+from it; `llama-triage.service` still runs from `/opt/llama.cpp`.
+
 ---
 
 ## 4 · Models

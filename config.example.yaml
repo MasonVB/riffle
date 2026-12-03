@@ -69,6 +69,10 @@ llm:
     # (18,000 s, agent/cortex.py), and a cold read of a ~26,500-token prompt
     # at 3.36 a second (~7,900 s) plus 8,000 written at 0.81 (~9,900 s) is
     # ~17,800 s, just inside it. A cycle that reads warm has hours to spare.
+    #
+    # Kept at 8000 for Qwen3.8-Flash-Next at xhigh (2026-12-02): the trial's
+    # three efforts wrote 1,086 to 3,146 tokens, and 8,000 is ~36 minutes of
+    # writing at its 3.7 a second.
     max_tokens: 8000
     temperature: 0.7
     # How fast this box's composer reads an uncached prompt and writes, in
@@ -80,8 +84,16 @@ llm:
     # The Qwen3.6-35B-A3B before it: read 19.6, write 3.2 (set 15 and 2.5).
     # Lower them if a call times out while still writing; the error says
     # what it had and why.
-    read_tok_s: 3.0
-    write_tok_s: 0.8
+    #
+    # 10 and 3.0 since 2026-12-02, for Qwen3.8-Flash-Next 1-bit: agent.trial
+    # on cycle 10:25Z's request measured read 12.09 (~23,900 tokens, cold)
+    # and write 3.69 to 3.75, with llama-triage running. A cold cycle-sized
+    # call is then allowed ~1 h 50 min, against ~70 minutes measured. The
+    # model does not fit in RAM and part of it is read from the NVMe as
+    # needed, so a squeeze on memory slows it: if calls time out, lower
+    # these first. The 27B's were 3.0 and 0.8.
+    read_tok_s: 10
+    write_tok_s: 3.0
   triage:
     url: http://127.0.0.1:8081
     max_tokens: 400

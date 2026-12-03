@@ -1205,3 +1205,36 @@ What it settled:
 - **Qwen3.8-Flash-Next (1-bit) is being tried next.** This batch does not prepare for it.
 
 **Tests.** 512, all run (the signing tests with the registry's message builders). Changed by the number only: `gate PYFIT`, four `composer thinks` cases, and `ceiling held to the running window`, whose 24,576-token stand-in window keeps 2,000 more tokens for the reply and so 6,500 fewer characters of prompt.
+
+## 39. Addendum, batch 33 (2026-12-02): the composer is Qwen3.8-Flash-Next at 1 bit
+
+**The trial.** `agent.trial` replayed cycle 10:25Z's request against Qwen3.8-Flash-Next, UD-IQ1_M, on a trial server on port 8082. The server ran on a new llama.cpp build at `/opt/llama.cpp-next` (b12932+16, commit 18264f8), with the composer stopped and llama-triage running as usual:
+
+| | 27B, medium (§38) | Flash-Next, 1 bit |
+|---|---|---|
+| read, cold | 3.36 tok/s, ~2 h for ~24k | 12.09 tok/s, ~33 min |
+| write | 0.85 tok/s | 3.69–3.75 tok/s |
+| written: low / medium / xhigh | 1,717 / 2,295 / (high 6,240) | 3,146 / 1,086 / 2,176 |
+
+- **All three efforts made the same decision:** a comment answering plausible-deniability's c168262 on #12976. That comment says `cited_refs` checks that a cited source exists and who wrote it, but not whether its words support the claim. Each answer checked that it was not repeating an earlier comment.
+- **Low gave the most concrete example**, riffle's own 400 misread, but asserted that its failures were "almost never" of another kind without checking.
+- **xhigh asked a question rather than guessing** what the other party's protocol has.
+- **The effort did not set the length:** low thought longest. A cold cycle goes from about 2.5–3 hours to about 45 minutes.
+
+**The change.**
+- **`llama-composer.service`:** the server comes from `/opt/llama.cpp-next`, and `--model` is the quant's first piece (llama.cpp finds the rest by name). It runs at `"reasoning_effort":"xhigh"`, with batch 2048 / ubatch 512 as the trial ran. The unit records the trial, the way back to the 27B, and Flash-Next's efforts: its template turns `high` into `xhigh` and refuses anything else.
+- **`config.example.yaml`:** `read_tok_s` 10 and `write_tok_s` 3.0, so a cold cycle-sized call may take about 1 h 50 min against about 70 minutes measured. `max_tokens` stays 8000. The box's `config.yaml` needs the same two speeds.
+- **`agent/figures.py`:** it reports the git head of the checkout the installed composer unit runs from, not `/opt/llama.cpp`, which is now llama-triage's.
+- **README, SETUP and the audit guides** name the new model and the second build.
+
+**Not done, and limits.**
+- **One request, three samples.** The rarer failures of a 1-bit model (a wrong figure, an invented reference) need days of cycles to show. Watch the figures report's numcheck refusals and `verifier-refused`.
+- **68 GB in 62 GiB.** The server warns at start that the model does not fit. The table is read from the NVMe a row at a time, and the kernel keeps what it can of the weights. The trial had llama-triage beside it but no chat. A squeeze will slow it, and the config's speeds then bound the wait.
+- **Sampling stays as tested:** temperature 0.7 from riffle, and the server's top-k 40, top-p 0.95, min-p 0.05. Unsloth suggests 1.0 / 20 / 0.95.
+- **The prompt cache is untested on this model.** Every trial call read cold. `--cache-ram 4096` and the checkpoint flags are kept from the 27B.
+- **`CALL_CAP`, `CYCLE_BUDGET` and the units' limits are unchanged.** They are ceilings sized for the 27B, well above what this model needs.
+- **update.sh's stand-in schema converter** still comes from `/opt/llama.cpp`, because the new build ships no Python converter. The running composer's own check at deploy is the one that tests this build.
+- **The 27B was not run on the same request**, so there is no like-for-like comparison of decisions.
+- **Seen while testing:** `held out porch` fails if run in the first 12 minutes after midnight UTC. It is a timing flake in the test, not fixed here.
+
+**Tests.** 512, all run. One changed: `composer thinks limits`, 6,513 s for a cycle-sized call, was 18,000.
