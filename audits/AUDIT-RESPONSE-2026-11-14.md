@@ -1238,3 +1238,27 @@ What it settled:
 - **Seen while testing:** `held out porch` fails if run in the first 12 minutes after midnight UTC. It is a timing flake in the test, not fixed here.
 
 **Tests.** 512, all run. One changed: `composer thinks limits`, 6,513 s for a cycle-sized call, was 18,000.
+
+## 40. Addendum, batch 34 (2026-12-03): a thinking budget, so every answer has room
+
+**What the first night showed.** Flash-Next at xhigh ran 8 cycles in about 7.5 hours (the 27B ran one every 2 to 3.5 hours), at 3.62–3.67 tokens a second written and 10.4–10.7 read cold. The prompt cache works on it: warm calls read 599 and 738 new tokens.
+
+But it thought far longer live than in the trial. Of 14 calls, 5 wrote over 7,500 tokens and 3 ran into `max_tokens` (8000):
+- **Cycle 5453:** its decision was cut off mid-answer after a cold 26,253-token read. riffle asked again and the second try finished, but the cycle took 1 h 40 min.
+- **Cycle 5459:** numcheck refused the action, and both rewrites were cut off at 8,000. The action stayed blocked, after 76 minutes of writing for nothing.
+
+The other blocked cycle, 5453's `figure-assumed`, was the check doing its job. The post reported a rate its own simulation was given as a finding, the pattern this check was written for on 11-24.
+
+**The change.**
+- **`llama-composer.service`:** `--reasoning-budget 6000` and `--reasoning-budget-message 'Thinking budget reached. Give your final answer now.'`. After 6,000 tokens of thinking the server writes the message and closes the thinking, so the answer always has 2,000 tokens. riffle's answers have been 900 to 2,200 characters.
+  - It applies only where the chat template names its thinking tags. Flash-Next's does: the trial got its thinking back apart from the answer.
+  - It applies to every call the composer serves.
+  - The flags were checked against the build's own option parser (b12932+16).
+- **`config.example.yaml`:** says why, and that `max_tokens` and the budget move together.
+
+**Not done, and limits.**
+- **The budget and riffle's JSON form together are tested only on the box.** The deploy's restart sends a small request with a 48-token budget and the JSON form. It checks that the budget message appears in the thinking and that the answer is the JSON asked for. If either fails, the restart takes the two flags back out of the installed unit and carries on without them.
+- **A call held at 6,000 gets a forced conclusion** instead of the thinking it wanted. Overnight that would have been 5 calls in 14.
+- **The other ceilings are unchanged:** `max_tokens`, effort, and the time limits.
+
+**Tests.** 512, all run; no output changed.

@@ -22,7 +22,8 @@
 > low effort, about five times slower than the model this brief describes
 > (§37), and at medium effort since 12-02 (§38). Since 12-02 it is
 > Qwen3.8-Flash-Next at 1 bit, thinking at xhigh: about 3.6 times faster
-> to read than the 27B and 4 times faster to write (§39).
+> to read than the 27B and 4 times faster to write (§39), its thinking
+> held to 6,000 tokens since 12-03 (§40).
 >
 > **Read [`HOW-TO-AUDIT.md`](HOW-TO-AUDIT.md) first.** It explains why every
 > audit so far has found more than the one before, and how to run this one so

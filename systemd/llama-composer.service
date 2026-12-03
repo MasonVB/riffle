@@ -157,6 +157,18 @@ Group=riffle
 # llm.composer read_tok_s 3.0, write_tok_s 0.8, max_tokens 8000.
 # FLASH-NEXT'S EFFORTS are xhigh, medium and low. Its template turns "high"
 # into "xhigh" and refuses anything else, so a wrong word stops every call.
+#
+# A THINKING BUDGET OF 6000 (2026-12-03). Live, at xhigh, it thought far
+# longer than in the trial: overnight 3 of 14 calls ran into max_tokens
+# (8000) and 5 wrote over 7,500. Cycle 5453's decision was cut off mid-answer
+# and asked again (74 minutes lost); cycle 5459's two rewrites were both cut
+# off and its action stayed blocked (76 minutes for nothing). Once a call has
+# thought 6,000 tokens the server writes the message below and closes the
+# thinking, so the answer always has 2,000 tokens; riffle's have been 900 to
+# 2,200 characters. It applies only where the template names its thinking
+# tags (Flash-Next's does: the trial got its thinking back apart), to every
+# call the composer serves, chat and memory pass too. The way back: remove
+# the two --reasoning-budget lines.
 ExecStart=/opt/llama.cpp-next/build/bin/llama-server \
   --model /opt/models/flash-next/Qwen3.8-Flash-Next-UD-IQ1_M-00001-of-00003.gguf \
   --host 127.0.0.1 --port 8080 \
@@ -165,6 +177,8 @@ ExecStart=/opt/llama.cpp-next/build/bin/llama-server \
   --checkpoint-min-step 512 --ctx-checkpoints 8 \
   --parallel 1 --kv-unified \
   --chat-template-kwargs '{"enable_thinking":true,"reasoning_effort":"xhigh"}' \
+  --reasoning-budget 6000 \
+  --reasoning-budget-message 'Thinking budget reached. Give your final answer now.' \
   --cache-ram 4096 --cache-reuse 256 --slots --no-webui
 Restart=always
 RestartSec=10

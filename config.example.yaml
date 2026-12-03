@@ -73,6 +73,11 @@ llm:
     # Kept at 8000 for Qwen3.8-Flash-Next at xhigh (2026-12-02): the trial's
     # three efforts wrote 1,086 to 3,146 tokens, and 8,000 is ~36 minutes of
     # writing at its 3.7 a second.
+    #
+    # Live it thought longer: 3 of 14 calls on 2026-12-03 ran into 8000. So
+    # since then the composer's own unit stops thinking at 6,000 tokens
+    # (--reasoning-budget), and the last 2,000 are always left for the answer.
+    # Raise max_tokens and that budget together, or an answer loses its room.
     max_tokens: 8000
     temperature: 0.7
     # How fast this box's composer reads an uncached prompt and writes, in
