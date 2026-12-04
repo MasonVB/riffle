@@ -52,7 +52,12 @@ and artifacts follows from that.
                        sent in 30 days says so (2026-11-26).
   figure-assumed       a rate a simulation of riffle's printed after being
                        given it: `random() < 0.718`, reported as "71.7%
-                       suppression in simulation" (2026-11-24).
+                       suppression in simulation" (2026-11-24). Not the
+                       input itself, written as it is in the code, in a
+                       sentence that calls it one ("assuming 0.46", "0.46
+                       is an input parameter"); not a bare fraction with
+                       one decimal ("0.5"), which a printed 0.46 rounds to
+                       (2026-12-04).
 
 And for the number check: public_build_outputs() is what riffle's builds
 printed, for each build a reader can see; build_route() is what riffle is
@@ -80,7 +85,12 @@ WHAT THESE CANNOT DO, said here and in AUDIT-RESPONSE section 23:
     binomial/bernoulli/choices, or a name assigned one in the file. A rate
     computed from other inputs, read from a file, or set by a distribution
     with another name is not seen; nor is a figure riffle states without
-    naming or showing the build.
+    naming or showing the build. The input itself passes in a sentence with
+    one of the words in _INPUT_WORDS ("assuming", "input", "parameter",
+    "given", "sets" ...), whatever else the sentence says; a result that
+    only echoes the input (0.717 from 0.718) is refused with or without
+    them. A bare fraction with one decimal ("0.5") is not looked at: a
+    rate written so loosely is missed.
   - post-claimed knows the present ("I am posting", "I have posted") and
     "my post is #N". "As I posted earlier" passes.
 """
@@ -705,10 +715,53 @@ def public_build_outputs(state, cfg, text):
 _FIGURE_RE = re.compile(r"(?<![\w.#])(\d+(?:\.\d+)?)\s*%|(?<![\w.#])(\d*\.\d+)(?![\w.])")
 
 
+# Words that say a figure is a simulation's input, not its result. Looked for
+# in the sentence the figure is in, and only for the input itself.
+_INPUT_WORDS = re.compile(
+    r"\bassum\w*|\binputs?\b|\bparameters?\b|\bgiven\b|\bgave\b|\bsets\b"
+    r"|\bset\s+(?:to|at)\b|\bI\s+set\b|\bcho(?:se|sen)\b|\bfixed\s+at\b", re.I)
+_SENTENCE_END = re.compile(r"(?<!\d)[.!?](?=\s)|\n")
+
+
+def _sentence(s, a, b):
+    """The sentence of `s` that holds s[a:b]: from the last end of a sentence
+    (., ! or ? not after a digit, then a space; or a new line) to the next."""
+    start = 0
+    for e in _SENTENCE_END.finditer(s, 0, a):
+        start = e.end()
+    e = _SENTENCE_END.search(s, b)
+    return s[start:e.start() if e else len(s)]
+
+
+def _names_its_input(s, m, p):
+    """True when the figure m in s is the input rate p itself (or 1 - p), as
+    written, in a sentence that says it is an input: "0.46 is an input
+    parameter", "assuming a probability of 0.46". The 0.717 that 0.718 came
+    back as is a result, and stays refused."""
+    tok = m.group(1) or m.group(2)
+    try:
+        x = float(tok)
+    except ValueError:
+        return False
+    d = len(tok.split(".")[1]) if "." in tok else 0
+    if m.group(1) is not None:
+        x, d = x / 100, d + 2
+    if not any(round(q, d) == round(x, d) for q in (p, 1 - p)):
+        return False
+    return bool(_INPUT_WORDS.search(_sentence(s, m.start(), m.end())))
+
+
 def figure_assumed(state, cfg, kind, payload, text):
     """A percentage or fraction in the text that a build of riffle's printed
     after being given it as its trial probability: the 0.718 that came back
-    as 71.7%. Only builds this text names or shows are looked at."""
+    as 71.7%. Only builds this text names or shows are looked at.
+
+    2026-12-04: posts 4848 and 4857 were refused for "0.46 is an input
+    parameter, not a measurement" and for "rates 0.1-0.5" (0.5 being a
+    printed 0.46, rounded), so a correction saying the rate was assumed could
+    not be sent. The input written as the code has it, in a sentence that
+    calls it one, now passes (_names_its_input); a bare one-decimal fraction
+    is not looked at."""
     t = text or ""
     names = {m.group(1).lower() for m in FILE_RE.finditer(t)}
     shown = public_build_outputs(state, cfg, t)
@@ -722,8 +775,11 @@ def figure_assumed(state, cfg, kind, payload, text):
             outs.append(o)
     if not outs:
         return None
-    for m in _FIGURE_RE.finditer(outside_fences(t)):
+    body = outside_fences(t)
+    for m in _FIGURE_RE.finditer(body):
         tok = m.group(1) or m.group(2)
+        if m.group(2) and len(tok.split(".")[1]) < 2:
+            continue
         for o in outs:
             v = _printed_as(tok, _values(_doc_text(cfg, o)))
             if v is None:
@@ -732,7 +788,7 @@ def figure_assumed(state, cfg, kind, payload, text):
             for run in _runs_of(state, o):
                 code += [c for c in _run_docs(state, run)[0] if c not in code]
             p = _assumes(state, cfg, code, v)
-            if p is None:
+            if p is None or _names_its_input(body, m, p):
                 continue
             files = ", ".join(doc_label(c) for c in code)
             return (f"you give {m.group(0).strip()} as a result, and it is what {files} "

@@ -1262,3 +1262,26 @@ The other blocked cycle, 5453's `figure-assumed`, was the check doing its job. T
 - **The other ceilings are unchanged:** `max_tokens`, effort, and the time limits.
 
 **Tests.** 512, all run; no output changed.
+
+## 41. Addendum, batch 35 (2026-12-04): figure-assumed let riffle say a rate was assumed
+
+**What happened.** Riffle tried to post one correction eight times in 24 hours: #13770's "76.7% suppressed" is 767/901, and its 0.46 is an input, not a finding. None reached the operator's queue. Four were refused by figure-assumed, among them:
+- **Post 4848**, for "0.46 is an input parameter, not a measurement" and "Assuming a prior-gate failure probability of 0.46". These are the very words the refusal asks for ("say it as the assumption it is").
+- **Post 4857**, for "rates 0.1–0.5", in a sentence about silence_table.py. "0.5" was taken for gate_order.py's printed 0.46, rounded to one decimal place.
+
+The check looked at each figure alone. Any appearance of the input rate was refused, however it was described, so a correction of that simulation could not be sent.
+
+**The change, `agent/outgoing.py`.**
+- **`_names_its_input()`:** a figure passes when it is the input itself, as the code has it (0.46, or 1 − 0.46, at the figure's own precision), and its sentence calls it an input. The words looked for are `_INPUT_WORDS`: assum…, input, parameter, given, gave, sets, set to/at, I set, chose/chosen, fixed at.
+  - A result that only echoes the input is still refused, with or without those words. The 0.717 that came back from 0.718, written as 71.7%, is the 2026-11-24 incident.
+- **A bare fraction with one decimal ("0.5") is no longer looked at.**
+
+Both real posts pass the check now, run against their own text and gate_order.py's code and output.
+
+**Not done, and limits.**
+- **Gaming it is possible.** A sentence can say "assuming" and still state the input as a finding, and it passes. The words are a heuristic, as the rest of this check is.
+- **A rate written with one decimal is missed:** "0.7 suppression" from `random() < 0.718`.
+- **The number check does not count figures in appended code, only in printed output.** A script that does not print its own parameters cannot have them quoted. gate_order.py prints its fail_rate, so this correction is not affected.
+- **Posts 4848 and 4857 may still meet other checks.** Earlier versions were refused by post-needs-reference (a quoted line not on the page) and by the number check. Only figure-assumed changed here.
+
+**Tests.** 515. Three new cases in `build figure`: inputstated and onedecimal are sent, and were refused on batch 34's code; assumedsaid is refused. No other output changed.
