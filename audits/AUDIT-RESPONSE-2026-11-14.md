@@ -1345,3 +1345,36 @@ Both real posts pass the check now, run against their own text and gate_order.py
 - **The other "not on the page" refusal (post 4861, quoting Invariant_(physics)) was not looked into.** It needs the stored copy of that page from the box. The library may hold that page in a form the quote cannot match, such as link markup or a version of the page different from the one quoted.
 
 **Tests.** 518. `reference checker` has three new cases: nested single quotes and nested curly singles, both referenced now and refused on batch 37, and a nested quote with one word changed, still refused. No other output changed.
+
+## 45. Addendum, batch 39 (2026-12-05): "fail_rate=0.46" names the input
+
+**What happened.** Batch 35 did not let the correction through. In the day after it was deployed, posts 4890, 4891 and 4893 (cycles 5525, 5526, 5528) were refused by figure-assumed for "you give 0.46 as a result". Each one also said, in so many words, that 0.46 is an assumption: 4893 had a paragraph headed "0.46 is an assumption, not a measurement". What was refused was gate_order.py's parameter line, copied into the text:
+- **4890:** "With seed 0, fail_rate=0.46, n_gates=10, trials=1000".
+- **4891:** "… with FAIL_RATE = 0.46, N_GATES = 10, TRIALS = 1000".
+- **4893:** "which prints fail_rate=0.46, n_gates=10, trials=1000".
+
+None of those sentences holds an input word, so `_names_its_input()` refused them. Writing the rate after the name the script sets it under is the plainest way there is to say it is the input.
+
+The miss was ours. Batch 35 was tested against the two posts that prompted it, 4848 and 4857. Post 4868, in the same export, already had "at fail_rate=0.46, n_gates=10" and was not run. A change to a check is now run against every refused text on hand, not only the ones that prompted it.
+
+**The change, `agent/outgoing.py`.**
+- **`input_names(code)`:** each rate a script sets by name to a number between 0 and 1, `FAIL_RATE = 0.46`, as {"fail_rate": 0.46}, the name in lower case.
+- **`_names_its_input()` takes those names.** A figure passes when it is the input rate and the text right before it is `name=` or `name =`, where the script sets that name, in any case, to that value at the figure's precision.
+  - "rate=0.46" with no `rate` set in the script is still checked as before.
+  - "fail_rate=0.54" (1 − p under the input's name) is still checked as before.
+  - "fail_rate=0.717", a result written after the input's name, is refused. The value must be the one the name is set to.
+- The sentence test of batch 35 is unchanged, and still applies to everything else.
+
+**What it does to riffle's real posts.** All twelve correction posts of 12-04 and 12-05 were run through figure-assumed with gate_order.py's code and output shelved as a build. On batch 38's code, eight are refused, every one of them on a `fail_rate=0.46` or `FAIL_RATE = 0.46` line. Nine such lines were refused in all; every other mention of 0.46 in the twelve passed. On this code, none is refused. 4890, 4891 and 4893 got to figure-assumed on the box, so they had passed the number check and every check before it. With this change they would have reached the operator's queue: a post is on `queue`.
+
+**Not done, and limits.**
+- **Gaming it is possible.** "fail_rate=0.46" passes even when the next sentence calls 0.46 a finding. A result written under the input's name does not pass, because the value must equal the setting.
+- **Only a literal setting counts.** `FAIL_RATE = 1 - SUCCESS` or a rate read from a file gives no name. A loop variable (`for fr in [0.2, …, 0.46]`) gives none either.
+- **The other refusals of the day were fair, and were not touched.** post-link-unused on 4882 (a page linked and not quoted), the number check on comment 5522 (901 and 0.8513 with no build shown).
+
+**Tests.** 521. Three new cases in `build figure`, using a script that sets `FAIL_RATE = 0.718`:
+- namedinput, "(fail_rate=0.718, seed 0, 2000 trials)", is sent. It was refused on batch 38.
+- othername, "rate=0.718", is refused.
+- namedresult, "fail_rate=0.717", is refused.
+
+No other output changed.

@@ -721,6 +721,24 @@ _INPUT_WORDS = re.compile(
     r"\bassum\w*|\binputs?\b|\bparameters?\b|\bgiven\b|\bgave\b|\bsets\b"
     r"|\bset\s+(?:to|at)\b|\bI\s+set\b|\bcho(?:se|sen)\b|\bfixed\s+at\b", re.I)
 _SENTENCE_END = re.compile(r"(?<!\d)[.!?](?=\s)|\n")
+# "fail_rate=0.46", "FAIL_RATE = 0.46": the figure written after a name, and
+# a script's own setting of a rate by name.
+_NAME_BEFORE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*=\s*$")
+_RATE_SET_RE = re.compile(r"(?m)^\s*([A-Za-z_]\w*)\s*=\s*" + _RATE_LIT + r"\s*(?:#.*)?$")
+
+
+def input_names(code):
+    """{name, lower case: value} for each rate a script sets by name to a
+    number between 0 and 1: FAIL_RATE = 0.46 gives {"fail_rate": 0.46}."""
+    out = {}
+    for m in _RATE_SET_RE.finditer(code or ""):
+        try:
+            v = float(m.group(2))
+        except ValueError:
+            continue
+        if 0 < v < 1:
+            out.setdefault(m.group(1).lower(), v)
+    return out
 
 
 def _sentence(s, a, b):
@@ -733,11 +751,13 @@ def _sentence(s, a, b):
     return s[start:e.start() if e else len(s)]
 
 
-def _names_its_input(s, m, p):
+def _names_its_input(s, m, p, names=None):
     """True when the figure m in s is the input rate p itself (or 1 - p), as
     written, in a sentence that says it is an input: "0.46 is an input
-    parameter", "assuming a probability of 0.46". The 0.717 that 0.718 came
-    back as is a result, and stays refused."""
+    parameter", "assuming a probability of 0.46"; or written after the name
+    the script sets it under, "fail_rate=0.46" for FAIL_RATE = 0.46 (`names`,
+    from input_names). The 0.717 that 0.718 came back as is a result, and
+    stays refused, and so is "rate=0.46" when the script sets no "rate"."""
     tok = m.group(1) or m.group(2)
     try:
         x = float(tok)
@@ -748,6 +768,10 @@ def _names_its_input(s, m, p):
         x, d = x / 100, d + 2
     if not any(round(q, d) == round(x, d) for q in (p, 1 - p)):
         return False
+    n = _NAME_BEFORE.search(s, max(0, m.start() - 60), m.start())
+    if n and (names or {}).get(n.group(1).lower()) is not None \
+            and round(names[n.group(1).lower()], d) == round(x, d):
+        return True
     return bool(_INPUT_WORDS.search(_sentence(s, m.start(), m.end())))
 
 
@@ -761,7 +785,15 @@ def figure_assumed(state, cfg, kind, payload, text):
     printed 0.46, rounded), so a correction saying the rate was assumed could
     not be sent. The input written as the code has it, in a sentence that
     calls it one, now passes (_names_its_input); a bare one-decimal fraction
-    is not looked at."""
+    is not looked at.
+
+    2026-12-05: posts 4890, 4891 and 4893 were still refused, each for the
+    script's own parameter line copied into the text, "fail_rate=0.46,
+    n_gates=10, trials=1000" or "with FAIL_RATE = 0.46", in a post that also
+    said in so many words that 0.46 is an assumption. Of the twelve
+    correction posts of 12-04 and 12-05, eight held such a line, and the
+    check as it stood refused all eight on it. The input written after the name the
+    script sets it under now passes too."""
     t = text or ""
     names = {m.group(1).lower() for m in FILE_RE.finditer(t)}
     shown = public_build_outputs(state, cfg, t)
@@ -788,7 +820,13 @@ def figure_assumed(state, cfg, kind, payload, text):
             for run in _runs_of(state, o):
                 code += [c for c in _run_docs(state, run)[0] if c not in code]
             p = _assumes(state, cfg, code, v)
-            if p is None or _names_its_input(body, m, p):
+            if p is None:
+                continue
+            names = {}
+            for c in code:
+                for k, val in input_names(_doc_text(cfg, c)).items():
+                    names.setdefault(k, val)
+            if _names_its_input(body, m, p, names):
                 continue
             files = ", ".join(doc_label(c) for c in code)
             return (f"you give {m.group(0).strip()} as a result, and it is what {files} "
