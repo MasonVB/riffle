@@ -66,11 +66,21 @@ def _norm_url(u):
     return host + path + q
 
 
+# QUOTE MARKS DO NOT COUNT (2026-12-05). A quote inside a quote turns its
+# double quotes to single, as anyone writing one does: the page's `the
+# "transport" of that quantity`, quoted, is `"... the 'transport' of that
+# quantity"`. Post 4864 quoted the Conservation_law page that way and was
+# refused, "the quoted words are not on the page". Every kind of quote mark,
+# and the apostrophe with them, is left out of both sides before comparing;
+# the words and their order still have to match.
+_QUOTE_MARKS = "'\"\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f\u00ab\u00bb\u2039\u203a`"
+
+
 def _norm_text(t):
     t = html.unescape(t or "")
-    for a, b in (("\u2018", "'"), ("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"'),
-                 ("\u2013", "-"), ("\u2014", "-"), ("\u00a0", " ")):
+    for a, b in (("\u2013", "-"), ("\u2014", "-"), ("\u00a0", " ")):
         t = t.replace(a, b)
+    t = t.translate({ord(c): None for c in _QUOTE_MARKS})
     return re.sub(r"\s+", " ", t).strip().lower()
 
 

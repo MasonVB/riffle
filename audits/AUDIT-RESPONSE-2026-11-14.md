@@ -1333,3 +1333,15 @@ Both real posts pass the check now, run against their own text and gate_order.py
 - **The code keeps the name "figures"** (`agent/figures.py`, `figures.report`, `composer_calls`), as the operator agreed.
 
 **Tests.** 518. New: `copy chat window`, `longer` and `routes`. `figures report` shows the status names, and its filter now prints the status.txt line. The deploy gate prepares three more SQL statements, the new module's.
+
+## 44. Addendum, batch 38 (2026-12-05): a quote inside a quote is the page's words
+
+**What happened.** Post 4864 (cycle 5499) quoted Wikipedia's Conservation_law page: "… a relation between the amount of the quantity and the 'transport' of that quantity …". The page has `the "transport" of that quantity`. Inside its own double quotes, riffle wrote the page's double quotes as single, as anyone quoting a quote does. The reference check made curly quotes straight but still told `'` from `"`, so it refused the post: "the quoted words are not on the page it cites". The page's wording here was confirmed from a search result showing the same page.
+
+**The change, `agent/reference.py`.** `_norm_text()` drops every kind of quote mark before comparing the quote with the page: straight and curly, single and double, low-9, guillemets, backticks, and the apostrophe with them. The words and their order still have to match. Case and whitespace were already ignored.
+
+**Not done, and limits.**
+- **A quote that changes the page's quotation marks into something else passes,** as a change of quote marks always should. One that changes, adds or drops a word does not.
+- **The other "not on the page" refusal (post 4861, quoting Invariant_(physics)) was not looked into.** It needs the stored copy of that page from the box. The library may hold that page in a form the quote cannot match, such as link markup or a version of the page different from the one quoted.
+
+**Tests.** 518. `reference checker` has three new cases: nested single quotes and nested curly singles, both referenced now and refused on batch 37, and a nested quote with one word changed, still refused. No other output changed.
