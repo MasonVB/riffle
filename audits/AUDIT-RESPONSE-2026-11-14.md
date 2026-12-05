@@ -1285,3 +1285,18 @@ Both real posts pass the check now, run against their own text and gate_order.py
 - **Posts 4848 and 4857 may still meet other checks.** Earlier versions were refused by post-needs-reference (a quoted line not on the page) and by the number check. Only figure-assumed changed here.
 
 **Tests.** 515. Three new cases in `build figure`: inputstated and onedecimal are sent, and were refused on batch 34's code; assumedsaid is refused. No other output changed.
+
+## 42. Addendum, batch 36 (2026-12-04): a deploy waits up to 3 hours for a running cycle
+
+**What happened.** update.sh takes the cycle lock before it merges anything (L9), and it gave up when a cycle held the lock for more than 15 minutes. With Flash-Next, cycles run 35 minutes at the median and up to 1 h 48 min. Deploys kept finding a cycle running and gave up ("nothing was deployed. Deploy again when it ends"). Batch 33's switch had to be run from a separate waiting job for this reason.
+
+**The change, `update.sh` only.**
+- **The default `RIFFLE_LOCK_WAIT` is 10,800 s (3 hours), up from 900.**
+- **The line that takes the lock now says how long it will wait, and that Ctrl-C while waiting is safe.** Nothing is merged until the lock is held, so cutting the wait short, or losing the connection, leaves the box as it was.
+
+**Not done, and limits.**
+- **The wait still runs in your terminal.** A phone that drops the connection ends it, safely, and the deploy has to be run again. A background job (`systemd-run` with `RIFFLE_LOCK_WAIT` and git's `safe.directory` set) survives that. The operator chose the longer wait over a separate command for it.
+- **Deploying while a cycle runs, picked up by the next cycle, was not built.** It needs a separate tree per release, with a link switched between them. That reaches every path, the units and the rollback.
+- **The dashboard's restart-model button still gives up after 15 minutes** waiting for a cycle or chat. It is separate, and unchanged here.
+
+**Tests.** 515, all run. Two deploy lines change to carry the new wording. Those tests set the wait to 2 seconds, so they read "up to 0 min".

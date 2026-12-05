@@ -34,7 +34,12 @@ fi
 # would then be the new code under the old. The cycle lock is taken first
 # and held until this script ends, through the gates and any rollback: a
 # timer wake meanwhile is skipped, a forced one waits. A cycle already
-# running is waited for, up to 15 minutes.
+# running is waited for, up to 3 hours (RIFFLE_LOCK_WAIT, seconds). It was
+# 15 minutes until 2026-12-04, when cycles had grown to 35 minutes at the
+# median and nearly two hours at the longest, and deploys kept finding one
+# running and giving up. The wait is safe to cut short: nothing is merged
+# until the lock is held, so Ctrl-C or a dropped connection WHILE WAITING
+# leaves the box as it was.
 #
 # THROUGH SUDO (U5, audit round 2). This runs as you, and /var/lib/riffle is
 # 700 riffle:riffle, so a lock opened as you looked absent and was skipped
@@ -51,14 +56,15 @@ LOCK="${RIFFLE_CYCLE_LOCK:-/var/lib/riffle/cycle.lock}"
 if [ -n "${RIFFLE_AFTER_MERGE:-}" ]; then
   :   # held since before the merge, by the helper watching this same pid
 elif sudo test -e "$LOCK"; then
-  echo "  taking the cycle lock: no cycle starts until this deploy finishes"
-  coproc LOCKER { sudo flock -w "${RIFFLE_LOCK_WAIT:-900}" "$LOCK" \
+  echo "  taking the cycle lock: no cycle starts until this deploy finishes" \
+       "(a running cycle is waited for, up to $(( ${RIFFLE_LOCK_WAIT:-10800} / 60 )) min; Ctrl-C while waiting is safe)"
+  coproc LOCKER { sudo flock -w "${RIFFLE_LOCK_WAIT:-10800}" "$LOCK" \
       sh -c 'echo held; while kill -0 "$1" 2>/dev/null; do sleep 1; done' _ "$$"; }
   _held=""
   IFS= read -r _held <&"${LOCKER[0]}" || true
   case "$_held" in
     held*) ;;
-    *) echo "!! a cycle has been running for over $(( ${RIFFLE_LOCK_WAIT:-900} / 60 )) minutes; nothing was deployed. Deploy again when it ends."
+    *) echo "!! a cycle has been running for over $(( ${RIFFLE_LOCK_WAIT:-10800} / 60 )) minutes; nothing was deployed. Deploy again when it ends."
        exit 1 ;;
   esac
 else
