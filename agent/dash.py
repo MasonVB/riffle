@@ -181,10 +181,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"id": a["id"], "kind": a["kind"], "drive": a["drive"],
                                "status": a["status"], "rationale": a["rationale"],
                                "payload": json.dumps(json.loads(a["payload"]), indent=2)})
-        if u.path in ("/figures", "/api/figures.txt"):
+        if u.path == "/figures":
+            # Renamed "status" on 2026-12-05 (the operator: "telemetry" was
+            # taken, by agent/telemetry.py). Old links and bookmarks follow.
+            self.send_response(301)
+            self.send_header("Location", "/status")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if u.path in ("/status", "/api/status.txt", "/api/figures.txt"):
             # EVERY FIGURE IN ONE PLACE (2026-11-15; agent/figures.py). This
             # process's own model calls (the chat) are stored first, so they
-            # are in it too.
+            # are in it too. /api/figures.txt is kept for anything that
+            # fetches it by that name.
             from agent import cortex, figures
             try:
                 figures.save_calls(self.state, cortex.CALLS)
@@ -192,7 +201,28 @@ class Handler(BaseHTTPRequestHandler):
                 pass
             text = figures.report(self.state, self.cfg)
             plain = u.path.endswith(".txt")
-            b = (text if plain else figures_page(text)).encode()
+            b = (text if plain else status_page(text)).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", ("text/plain" if plain else "text/html")
+                             + "; charset=utf-8")
+            self.send_header("Cache-Control", "no-store, must-revalidate")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            return self.wfile.write(b)
+        if u.path in ("/output", "/api/output.txt"):
+            # EVERYTHING RIFFLE SAID AND TRIED (2026-12-05; agent/outputs.py):
+            # what the status page's "copy chat" copies. The page is where a
+            # browser that will not copy from a script is sent, with a copy
+            # button of its own.
+            from agent import outputs
+            q = urllib.parse.parse_qs(u.query)
+            try:
+                hours = max(1, min(int(q.get("hours", ["24"])[0]), 168))
+            except ValueError:
+                hours = 24
+            text = outputs.transcript(self.state, self.cfg, hours)
+            plain = u.path.endswith(".txt")
+            b = (text if plain else output_page(text, hours)).encode()
             self.send_response(200)
             self.send_header("Content-Type", ("text/plain" if plain else "text/html")
                              + "; charset=utf-8")
@@ -1196,33 +1226,92 @@ def link_token(state, aid):
 
 
 
-def figures_page(text):
-    """The figures report with one button that copies all of it."""
+# The copy that works on the dashboard as it is served: plain http on the
+# tailnet is not a "secure context", so navigator.clipboard is not there and
+# the textarea-and-execCommand way is the one that works, and only inside
+# the tap that asked for it. So "copy chat" fetches its text SYNCHRONOUSLY
+# (an async fetch would end the tap before the copy), and if the browser
+# refuses either step it opens the text as a page with its own copy button.
+_COPY_JS = (
+    "function copyNow(t){if(navigator.clipboard&&window.isSecureContext){"
+    "navigator.clipboard.writeText(t);return true}"
+    "const a=document.createElement('textarea');a.value=t;a.style.position='fixed';"
+    "a.style.opacity='0';document.body.appendChild(a);a.focus();a.select();"
+    "a.setSelectionRange(0,t.length);let ok=false;"
+    "try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(a);return ok}"
+    "function flash(b,msg,back){b.textContent=msg;setTimeout(()=>b.textContent=back,1800)}"
+    "function copyAll(){const b=document.getElementById('cp');"
+    "flash(b,copyNow(document.getElementById('fig').textContent)?'copied':'select and copy',"
+    "'copy all')}")
+
+_BAR_CSS = (
+    "#fig{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,"
+    "SFMono-Regular,Menlo,monospace;padding:12px 16px 40px;margin:0}"
+    ".figbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px}"
+    ".figbar button{font:inherit;padding:10px 18px;border-radius:10px;border:0;"
+    "background:var(--sig);color:#111;font-weight:600}"
+    ".split{position:relative;display:inline-flex}"
+    ".split #ch{border-radius:10px 0 0 10px;padding-right:12px}"
+    ".split .caret{border-radius:0 10px 10px 0;padding:10px 12px;margin-left:1px}"
+    ".chmenu{display:none;position:absolute;top:100%;right:0;margin-top:6px;z-index:5;"
+    "flex-direction:column;gap:4px;padding:6px;border-radius:10px;background:var(--bg,#111);"
+    "box-shadow:0 4px 16px rgba(0,0,0,.35)}"
+    ".chmenu.open{display:flex}"
+    ".chmenu button{background:transparent;color:inherit;text-align:left;font-weight:500;"
+    "padding:10px 14px;border-radius:8px;white-space:nowrap}")
+
+_CHAT_LABEL = {24: "24hrs", 48: "48hrs", 72: "72hrs", 168: "1 week"}
+
+
+def status_page(text):
+    """The status report, with a button that copies all of it, and "copy
+    chat 24hr" beside it, with 48hrs, 72hrs and 1 week on its menu: riffle's
+    own output over that time (agent/outputs.py)."""
     return (
         "<!doctype html><html><head><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>"
-        "<title>riffle &mdash; figures</title>"
-        f"<style>{_chat_css()}"
-        "#fig{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,"
-        "SFMono-Regular,Menlo,monospace;padding:12px 16px 40px;margin:0}"
-        ".figbar{display:flex;gap:8px;align-items:center;padding:10px 16px}"
-        ".figbar button{font:inherit;padding:10px 18px;border-radius:10px;border:0;"
-        "background:var(--sig);color:#111;font-weight:600}</style></head><body>"
+        "<title>riffle &mdash; status</title>"
+        f"<style>{_chat_css()}{_BAR_CSS}</style></head><body>"
         "<header><a class=brand href=\"/\">riffle</a><span style=\"flex:1\"></span>"
         "<a class=link href=\"/\">chat</a></header>"
         "<div class=figbar><button id=cp onclick=copyAll()>copy all</button>"
+        "<span class=split><button id=ch onclick=copyChat(24)>copy chat 24hr</button>"
+        "<button class=caret onclick=toggleChat(event) aria-label='copy a longer time'>"
+        "&#9662;</button><div id=chmenu class=chmenu>"
+        + "".join(f"<button onclick=copyChat({h})>{_CHAT_LABEL[h]}</button>" for h in (48, 72, 168))
+        + "</div></span>"
         f"<span class=pill>{len(text):,} characters</span></div>"
         f"<pre id=fig>{_esc(text)}</pre>"
-        "<script>function copyAll(){const t=document.getElementById('fig').textContent;"
-        "const b=document.getElementById('cp');const done=()=>{b.textContent='copied';"
-        "setTimeout(()=>b.textContent='copy all',1500)};"
-        "if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t)"
-        ".then(done).catch(fb)}else{fb()}"
-        "function fb(){const a=document.createElement('textarea');a.value=t;"
-        "a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);"
-        "a.focus();a.select();a.setSelectionRange(0,t.length);"
-        "try{document.execCommand('copy');done()}catch(e){}document.body.removeChild(a)}}"
+        f"<script>{_COPY_JS}"
+        "const CL={24:'24hrs',48:'48hrs',72:'72hrs',168:'1 week'};"
+        "function toggleChat(e){e.stopPropagation();"
+        "document.getElementById('chmenu').classList.toggle('open')}"
+        "document.addEventListener('click',()=>document.getElementById('chmenu')"
+        ".classList.remove('open'));"
+        "function copyChat(h){document.getElementById('chmenu').classList.remove('open');"
+        "const b=document.getElementById('ch');let t=null;"
+        "try{const x=new XMLHttpRequest();x.open('GET','/api/output.txt?hours='+h,false);"
+        "x.send();if(x.status===200)t=x.responseText}catch(e){}"
+        "if(t===null||!copyNow(t)){location.href='/output?hours='+h;return}"
+        "flash(b,'copied '+CL[h]+' ('+t.length.toLocaleString()+' chars)','copy chat 24hr')}"
         "</script></body></html>")
+
+
+def output_page(text, hours):
+    """riffle's output over `hours`, with its own copy button: where "copy
+    chat" sends a browser that would not copy from a script."""
+    label = _CHAT_LABEL.get(hours, f"{hours}hrs")
+    return (
+        "<!doctype html><html><head><meta charset=utf-8>"
+        "<meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>"
+        f"<title>riffle &mdash; output, {_esc(label)}</title>"
+        f"<style>{_chat_css()}{_BAR_CSS}</style></head><body>"
+        "<header><a class=brand href=\"/\">riffle</a><span style=\"flex:1\"></span>"
+        "<a class=link href=\"/status\">status</a><a class=link href=\"/\">chat</a></header>"
+        "<div class=figbar><button id=cp onclick=copyAll()>copy all</button>"
+        f"<span class=pill>{_esc(label)} &middot; {len(text):,} characters</span></div>"
+        f"<pre id=fig>{_esc(text)}</pre>"
+        f"<script>{_COPY_JS}</script></body></html>")
 
 
 def history_page(state):

@@ -280,7 +280,8 @@ agent/memory.py      two-tier memory with FTS retrieval; what reflection may kee
 agent/consolidate.py the daily decision about what to carry forward
 agent/storage.py     keep everything until the disk is 85% used
 agent/telemetry.py   a sample a minute, a full dump on any error
-agent/figures.py     every figure the operator used to fetch by hand, in one report
+agent/figures.py     every figure the operator used to fetch by hand, in one report: the status page (/status)
+agent/outputs.py     everything riffle said and tried over a day or a week: the status page's "copy chat"
 agent/transcript.py  everything riffle said and did over N days, for an audit
 agent/goals.py       the drive table and its bounds
 agent/policy.py      per-action autonomy, per-drive restrictions

@@ -130,7 +130,7 @@ Do not trust a "fixed" in a response document. Check each finding against the co
 | Prompt | Does every instruction to the model match what the code now does? Stale prompt text taught riffle to cite private hashes for two months | `cortex.py`, `conduct.py`, the cycle's blocks; the `system prompt contents` test |
 | Behaviour | What riffle actually said, remembered and chose | The box (2.7) |
 | Deploy | Is the box what the repo says? | Units, sudoers and config on the box |
-| Operations | Time, memory, disk, timeouts | The figures report and telemetry |
+| Operations | Time, memory, disk, timeouts | The status report (/status, agent/figures.py) and telemetry |
 
 ### 2.7 Read riffle's output, not just its code
 
@@ -148,7 +148,7 @@ Ask the operator for these, all read-only:
       print(" | ".join(str(x) for x in r[:-1]), "|", " ".join(str(r[-1]).split()))
   EOF
   ```
-- The figures report and telemetry, from the dashboard.
+- The status report and telemetry, from the dashboard; "copy chat" there gives everything riffle said and tried over a day or a week.
 
 Read them against the rules. Every class of behaviour fault found so far was invisible in the code alone.
 
@@ -186,6 +186,6 @@ These are named in the response document but not fixed:
 1. This page.
 2. `AUDIT-BRIEF III.md`: what riffle is, how it is laid out, what the checks cover, the operator's decisions, and what would be most valuable. State as of 2026-11-23 (23,300 lines, 346 tests). It replaces `AUDIT-BRIEF II.md` (2026-11-09), which is history.
 3. `AUDIT-2026-11-10.md` and `AUDIT-2026-11-14-second-pass.md`: the last full code audit.
-4. `AUDIT-RESPONSE-2026-11-14.md`: the status of every finding (§22) and every change since, batch by batch (§9–42).
+4. `AUDIT-RESPONSE-2026-11-14.md`: the status of every finding (§22) and every change since, batch by batch (§9–43).
 5. `AUDIT-COMMUNICATIONS-2026-11-20.md`: the first audit of behaviour.
 6. History: `AUDIT-BRIEF II.md` (2026-11-09), and `AUDIT-BRIEF.md`, `AUDIT-RESPONSE.md` and `riffle-audit-verification.md`, from the first round.

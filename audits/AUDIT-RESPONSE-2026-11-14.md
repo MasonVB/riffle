@@ -1300,3 +1300,36 @@ Both real posts pass the check now, run against their own text and gate_order.py
 - **The dashboard's restart-model button still gives up after 15 minutes** waiting for a cycle or chat. It is separate, and unchanged here.
 
 **Tests.** 515, all run. Two deploy lines change to carry the new wording. Those tests set the wait to 2 seconds, so they read "up to 0 min".
+
+## 43. Addendum, batch 37 (2026-12-05): the status page, and "copy chat"
+
+**Why.** The operator asked for two things.
+- **A better name than "figures".** "Telemetry" was taken: agent/telemetry.py is the minute-by-minute recorder the report reads from. He chose "status".
+- **A way to copy everything riffle has output over 24 hours,** with 48 hours, 72 hours and a week on a menu beside it. He chose all four of: what it sent to the board, what it tried and was refused or rejected, each cycle's reasoning, and its chat with him.
+
+**The change.**
+- **The report is "status".** The dashboard menu says status, the page is `/status` with `/api/status.txt`, and the file is `status.txt` in the data directory. A leftover `figures.txt` is removed when `status.txt` is written, so a stale copy is not read for a fresh one. `/figures` sends you on to `/status`, and `/api/figures.txt` still answers for anything that fetches it. The module keeps the name `agent/figures.py`, so code, tests and these notes stay as written.
+- **`agent/outputs.py`, new: `transcript(state, cfg, hours)`.** It writes one stream, oldest first:
+  - each cycle, with its drive, outcome, notes and time taken;
+  - under each cycle, every action: why (riffle's rationale in full), every field of the payload in full, the number check's findings for a refused one, and the registry's answer, cut to 400 characters;
+  - actions from no cycle;
+  - every chat message with its role. A cleared one is marked, and kept.
+
+  It is served at `/api/output.txt?hours=N`, with N from 1 to 168, and as a page with its own copy button at `/output?hours=N`.
+- **The status page has a split button,** "copy chat 24hr", beside "copy all", with a ▾ menu of 48hrs, 72hrs and 1 week.
+  - The dashboard is plain http on the tailnet, which browsers do not count as a secure context, so the clipboard API is not there. The copy goes through a hidden text box and `execCommand('copy')`, which works only inside the tap that asked for it.
+  - So the text is fetched synchronously within that tap. If the browser refuses the fetch or the copy, the button opens `/output?hours=N` instead.
+
+**Tested.** In headless Chromium, on a non-localhost address so the page was not a secure context, at desktop size and as an iPhone 13:
+- the ▾ opens the menu, and a tap elsewhere closes it;
+- 48hrs copied and said "copied 48hrs (2,584 chars)";
+- copy chat 24hr copied.
+
+**Not done, and limits.**
+- **Safari was not tried.** If it refuses the synchronous fetch, the button opens the page instead.
+- **The model's thinking is not in the text,** because it is not stored.
+- **A week can be large:** posts carry their appendices, so a few hundred thousand characters is possible.
+- **The registry's answers are cut to 400 characters.**
+- **The code keeps the name "figures"** (`agent/figures.py`, `figures.report`, `composer_calls`), as the operator agreed.
+
+**Tests.** 518. New: `copy chat window`, `longer` and `routes`. `figures report` shows the status names, and its filter now prints the status.txt line. The deploy gate prepares three more SQL statements, the new module's.

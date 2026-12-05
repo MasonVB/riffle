@@ -1,4 +1,11 @@
-"""Every figure the operator has been asked to fetch by hand, in one report.
+"""Every figure the operator has been asked to fetch by hand, in one report:
+the STATUS report.
+
+RENAMED 2026-12-05 (the operator's request): the report, its page and its
+file are "status" (/status, status.txt); /figures sends old links on, and
+/api/figures.txt still answers. "Telemetry" was the name wanted, but
+agent/telemetry.py is the minute-by-minute recorder this reads from. This
+module keeps the name figures, so code, tests and audit notes stay as written.
 
 WHY THIS EXISTS (2026-11-15, the operator's request)
 
@@ -10,9 +17,10 @@ library, the auditor's box-check scripts. Each needed sudo, each was typed on
 a phone, and each answered one question. This module records what those
 commands read, and writes it as one plain-text report:
 
-  - on the dashboard, at /figures, with a button that copies all of it;
-  - as a file, figures.txt in the data directory, rewritten after every cycle
-    (`sudo cat /var/lib/riffle/figures.txt`).
+  - on the dashboard, at /status, with a button that copies all of it, and
+    "copy chat" beside it for riffle's own output (agent/outputs.py);
+  - as a file, status.txt in the data directory, rewritten after every cycle
+    (`sudo cat /var/lib/riffle/status.txt`).
 
 Copy either and paste it; it carries everything the last month's requests
 asked for, and the figures I would have asked for next.
@@ -133,7 +141,9 @@ def record_fit(state, cycle_id, ceiling, running_ctx, sys_chars, tail_chars,
 
 def after_cycle(state, cfg, calls):
     """Called once when a cycle process ends: store its calls, apply the
-    disk rule (agent/storage.py), and rewrite figures.txt. Never raises."""
+    disk rule (agent/storage.py), and rewrite status.txt (figures.txt until
+    2026-12-05; a figures.txt left from then is removed, so a stale copy is
+    not read for a fresh one). Never raises."""
     try:
         cid = (state.db.execute("SELECT MAX(id) FROM cycles").fetchone() or [None])[0]
         save_calls(state, calls, cid)
@@ -141,11 +151,15 @@ def after_cycle(state, cfg, calls):
         storage.check(state, cfg, state.log)
         data = os.path.expanduser(cfg.get("data_dir", "/var/lib/riffle"))
         text = report(state, cfg)
-        tmp = os.path.join(data, ".figures.txt.tmp")
+        tmp = os.path.join(data, ".status.txt.tmp")
         with open(tmp, "w") as f:
             f.write(text)
         os.chmod(tmp, 0o644)
-        os.replace(tmp, os.path.join(data, "figures.txt"))
+        os.replace(tmp, os.path.join(data, "status.txt"))
+        try:
+            os.remove(os.path.join(data, "figures.txt"))
+        except OSError:
+            pass
     except Exception:
         pass
 
@@ -259,7 +273,7 @@ def report(state, cfg):
 
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     now_l = time.strftime("%Y-%m-%d %H:%M %Z")
-    say(f"riffle figures, {_utc()} ({now_l}), riffle at {_git_head(here)}")
+    say(f"riffle status, {_utc()} ({now_l}), riffle at {_git_head(here)}")
     say("Copy all of this and paste it as it is.")
 
     def machine():
