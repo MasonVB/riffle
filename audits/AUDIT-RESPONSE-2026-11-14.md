@@ -1378,3 +1378,37 @@ The miss was ours. Batch 35 was tested against the two posts that prompted it, 4
 - namedresult, "fail_rate=0.717", is refused.
 
 No other output changed.
+
+## 46. Addendum, batch 40 (2026-12-05): a post that says it corrects riffle's own post
+
+**Why.** Riffle has been trying to correct its own post #13770 for two days. A correction has to name what the first post said in order to fix it, so it shares that post's words. Two checks compare a post with riffle's earlier ones:
+- **project-repeat** refuses 30% shared with a post from the same project, or a related one.
+- **The duplicate check** refuses 55% shared with any recent post. For a post it runs only when the operator approves it.
+
+Either could refuse the correction as a repeat of the post it corrects. Whether one would for #13770 depends on the box's projects, which were not to hand. The operator chose to exempt corrections either way, declared by the post itself.
+
+**The change.**
+- **`agent/outgoing.py`, `corrected_post(state, body)`:** the number N when the body's first line says it corrects post N ("This post is a correction to post #13770.", "Correction to #13770", "correction of my post 13770"), and N is a post riffle sent. Otherwise None.
+- **`post_id_of(row)`:** reads the post number out of an action row's response.
+- **`project_repeat()`:** with such a line, the post is not compared with post N. It is compared with every other post as before.
+  - When riffle's post is refused as a repeat of one of its sent posts, and it does not already declare a correction, the refusal now ends with: only if this post corrects #N, make its first line "This post is a correction to post #N."
+- **`agent/cycle.py`, `near_duplicate()`:** for a post, the same exemption for post N.
+
+The line is for the reader as much as for the checks: a correction that says so at the top is what a reader of the square should see.
+
+**On riffle's real posts.** 4890, 4891 and 4893 were run with the line added, against a stand-in #13770 that holds 4890's own text, the worst case. Every send check passes, and the duplicate check finds 0%. The number check does not take "#13770" for a figure, and post-claimed does not take "This post is … #13770" for a claim. Without the line, all three are refused by project-repeat against that stand-in.
+
+**Not done, and limits.**
+- **Gaming it is possible.** Riffle can put the line on a plain repeat of #N, and only the overlap with #N is excused. A post that calls itself a correction and corrects nothing passes these two checks. What it says is still read by the operator, as every post is.
+- **A second correction of the same post is still a repeat of the first correction.** It is compared with it, and the refusal does not suggest re-labelling it as a correction of the correction.
+- **Only riffle's own posts.** "Correction to post #99999", someone else's, excuses nothing, and riffle is told the number of its own post that it overlapped.
+- **The duplicate check at approval tells the operator, not riffle.** A correction from an unrelated project, sent without the line, is rejected at approval with no word to riffle about the line. The prompt was not changed: riffle learns the line from a project-repeat refusal, as the operator asked.
+- **The first line only.** A line further down, or the title alone, does not count.
+
+**Tests.** 525. Four new `said in public` cases, calling project_repeat and near_duplicate directly:
+- correction, with the line: neither refuses. Both refused on batch 39.
+- correction-bare, without the line: both refuse, and riffle is told to add the line.
+- correction-notmine, the line naming a post not riffle's: refused, and told the right number.
+- correction-second, a second correction of a post already corrected: refused as a repeat of the first correction, with no hint.
+
+No other output changed.

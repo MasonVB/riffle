@@ -153,12 +153,18 @@ def near_duplicate(state, kind, body, exclude_id=None, threshold=0.55):
     new_all = _all(body)
     if short and len(new_all) < 3:
         return None, 0.0
+    # A post whose first line says it corrects one of riffle's own posts is
+    # not compared with that post (outgoing.corrected_post; the operator,
+    # 2026-12-05): it has to name what it corrects. Every other is compared.
+    fixes = outgoing.corrected_post(state, body) if kind == "post" else None
     best, best_ov = None, 0.0
     for r in state.db.execute(
-            "SELECT id, created_at, payload FROM actions WHERE kind=?"
+            "SELECT id, created_at, payload, response FROM actions WHERE kind=?"
             " AND status IN ('sent','sending','executed','approved','queued','unknown')"
             " ORDER BY id DESC LIMIT 60", (kind,)):
         if exclude_id is not None and r["id"] == exclude_id:
+            continue
+        if fixes is not None and outgoing.post_id_of(r) == fixes:
             continue
         try:
             _ob = json.loads(r["payload"]).get("body") or ""

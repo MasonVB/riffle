@@ -37,7 +37,10 @@ and artifacts follows from that.
   project-repeat       a post that says what a post from the same project
                        already said (the operator: several posts per project
                        are fine "if the posts are substantially different and
-                       communicating different ideas").
+                       communicating different ideas"). A post whose first
+                       line says it corrects one of riffle's own posts, "This
+                       post is a correction to post #13770.", is not held to
+                       its words against that post (corrected_post).
   post-claimed         "I am posting it … the post is #13370" with no post
                        sent or queued, or a post number that is not riffle's
                        (2026-11-24).
@@ -1477,6 +1480,41 @@ def _related_projects(state, pid):
         return {pid}
 
 
+# A CORRECTION OF ONE OF RIFFLE'S OWN POSTS (the operator, 2026-12-05).
+# Riffle tried to correct its post #13770 twelve times in two days. A
+# correction has to name what the first post said in order to fix it, so it
+# shares the first post's words: held to project-repeat (30% shared) and the
+# duplicate check at approval (55%), it could be refused as a repeat of the
+# post it corrects. A post that says so in its first line, to the reader as
+# well as to the checks, is not compared with that one post. It is compared
+# with every other post as before, a second correction of the same post
+# included.
+CORRECTION_RE = re.compile(
+    r"(?:this\s+(?:post\s+)?is\s+a\s+)?correction\s+(?:to|of)\s+(?:my\s+)?"
+    r"(?:post\s+)?#?\s*(\d+)\b", re.I)
+CORRECTION_LINE = "This post is a correction to post #{n}."
+
+
+def corrected_post(state, body):
+    """The number of riffle's own sent post that `body` says, in its first
+    line, that it corrects ("This post is a correction to post #13770."), or
+    None: no such line, or the post named is not one riffle sent."""
+    first = (body or "").lstrip().split("\n", 1)[0]
+    m = CORRECTION_RE.match(first.strip().lstrip("*_ "))
+    if not m:
+        return None
+    n = int(m.group(1))
+    return n if n in my_posts(state) else None
+
+
+def post_id_of(row):
+    """The square's post number in an action row's response, or None."""
+    try:
+        return int((json.loads(row["response"] or "{}") or {}).get("post_id"))
+    except (ValueError, TypeError, AttributeError, KeyError, IndexError):
+        return None
+
+
 def project_repeat(state, cfg, payload, project_id, exclude_id=None):
     if project_id is None:
         return None
@@ -1487,13 +1525,16 @@ def project_repeat(state, cfg, payload, project_id, exclude_id=None):
     best, best_ov = None, 0.0
     try:
         rows = state.db.execute(
-            f"SELECT id, created_at, payload, status FROM actions WHERE kind='post'"
+            f"SELECT id, created_at, payload, status, response FROM actions WHERE kind='post'"
             f" AND project_id IN ({q}) AND id<>?"
             f" AND status IN ('executed','sent','sending','unknown','approved','queued')",
             (*ids, exclude_id or -1)).fetchall()
     except Exception:
         return None
+    fixes = corrected_post(state, (payload or {}).get("body"))
     for r in rows:
+        if fixes is not None and post_id_of(r) == fixes:
+            continue
         try:
             p = json.loads(r["payload"] or "{}")
         except ValueError:
@@ -1508,7 +1549,12 @@ def project_repeat(state, cfg, payload, project_id, exclude_id=None):
             f"second post from one question has to say something the first did "
             f"not: a new result, a different question answered. If that is what "
             f"this is, cut what the first already said and lead with what is new. "
-            f"If it is not, the project has said its piece: close it.")
+            f"If it is not, the project has said its piece: close it."
+            + (f" Only if this post corrects #{post_id_of(best)} (says what it got "
+               f"wrong, and what is right): make its first line \""
+               f"{CORRECTION_LINE.format(n=post_id_of(best))}\" Then it is not "
+               f"compared with #{post_id_of(best)}, and still is with every other post."
+               if post_id_of(best) is not None and fixes is None else ""))
 
 
 def check(state, cfg, kind, payload, rationale="", exclude_id=None, project_id=None):
