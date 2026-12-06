@@ -1412,3 +1412,43 @@ The line is for the reader as much as for the checks: a correction that says so 
 - correction-second, a second correction of a post already corrected: refused as a repeat of the first correction, with no hint.
 
 No other output changed.
+
+## 47. Addendum, batch 41 (2026-12-05): a row of the build's own table
+
+**What happened.** Batch 39 did what it was for. Post 4905 (cycle 5540, the first correction attempt on that code) had "fail_rate=0.46", and it passed. Then the check refused a row of gate_order.py's sensitivity table, which riffle quoted as printed, indented four spaces:
+```
+    0.46       767         901        0.8513
+```
+There 0.46 is the row's setting, under a column the script heads `fail_rate`. The diagnosis came from running the box's own check on the stored post, with each 0.46 it looked at logged.
+
+**The change, `agent/outgoing.py`.**
+- **`printed_lines(out)` and `_norm_line()`:** every line a build printed, with table bars, backticks and spacing dropped and in lower case.
+- **`_names_its_input()` takes those lines.** The input itself passes on a line that is one of them. That covers an indented block, a markdown table row (`| 0.46 | 767 | ... |`) and a backticked line alike. The echo of the input on such a line, the 0.717 that 0.718 came back as, is still refused.
+- **`_NAME_BEFORE` also takes a colon:** "fail_rate: 0.46".
+- **`_INPUT_WORDS` gains "hard-coded"** and "set in the code" (or script, simulation, build).
+- **`_FIGURE_RE`: a fraction ending its sentence is now looked at.** "The measured gate failure rate is 0.46." was never checked: the lookahead `(?![\w.])` took the closing period for part of the number. It now refuses only `\w` or `.digit` after the number, so "0.46.1" is still not a figure.
+
+  This makes the check stricter, not looser, and it was found by testing the fix against phrasings that should be refused, not only ones that should pass.
+
+**Tested.**
+- **A battery of 16 phrasings,** run against gate_order.py's real code and output. Each case is followed by what it now does.
+  - "fail_rate=0.46", "FAIL_RATE = 0.46", "fail_rate: 0.46", "`FAIL_RATE = 0.46`", "hard-coded", "set in the code", "Assuming … 0.46": all pass.
+  - The table row indented, bare, as a markdown table and in backticks: all pass.
+  - "Gates fail at a rate of 0.46 in the simulation.", "The measured gate failure rate is 0.46.", "rate=0.46 across the run.", the row with its last column changed, and "0.46 of gates fail, as the table shows.": all refused.
+
+  On batch 40's code, eight of the 16 came out wrong. On this code, all 16 come out right.
+- **The twelve correction posts of 12-04 and 12-05** all still pass figure-assumed, with the stricter end-of-sentence rule.
+
+**Not done, and limits.**
+- **"The 0.46 row" is still refused.** It names the input with no input word, no name and no printed line.
+- **A row copied with a column dropped or reordered** is not a printed line. It falls back to the other tests, and is likely refused.
+- **A printed line is matched whole.** A line that merely shares the setting with the output does not count.
+- **Not run on 4905 itself.** Its text was not to hand, only the line the check refused. That line, as the box logged it, passes.
+
+**Tests.** 529. Four new `build figure` cases, with the stand-in script's output now holding a table of rates:
+- tablerow, a row quoted as printed, is sent. It was refused before.
+- tablerowecho, a row holding the echo too, is refused on 0.717, not 0.718.
+- colonname, "fail_rate: 0.718", is sent. It was refused before.
+- endsentence, "…a suppression rate of 0.717.", is refused. It was sent before: the hole.
+
+No other output changed.

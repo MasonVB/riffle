@@ -90,9 +90,13 @@ WHAT THESE CANNOT DO, said here and in AUDIT-RESPONSE section 23:
     with another name is not seen; nor is a figure riffle states without
     naming or showing the build. The input itself passes in a sentence with
     one of the words in _INPUT_WORDS ("assuming", "input", "parameter",
-    "given", "sets" ...), whatever else the sentence says; a result that
-    only echoes the input (0.717 from 0.718) is refused with or without
-    them. A bare fraction with one decimal ("0.5") is not looked at: a
+    "given", "sets", "hard-coded" ...), whatever else the sentence says;
+    so does the input written after the name the script sets it under
+    ("fail_rate=0.46", "fail_rate: 0.46"), and the input on a line copied
+    from what the build printed (a row of its table of rates). A result
+    that only echoes the input (0.717 from 0.718) is refused in all of
+    these. "The 0.46 row" names the input with none of them, and is
+    refused. A bare fraction with one decimal ("0.5") is not looked at: a
     rate written so loosely is missed.
   - post-claimed knows the present ("I am posting", "I have posted") and
     "my post is #N". "As I posted earlier" passes.
@@ -715,19 +719,33 @@ def public_build_outputs(state, cfg, text):
     return out
 
 
-_FIGURE_RE = re.compile(r"(?<![\w.#])(\d+(?:\.\d+)?)\s*%|(?<![\w.#])(\d*\.\d+)(?![\w.])")
+# A bare fraction may end its sentence ("the rate is 0.46."): until
+# 2026-12-05 the closing period hid it from the check. "0.46.1" is not one.
+_FIGURE_RE = re.compile(r"(?<![\w.#])(\d+(?:\.\d+)?)\s*%|(?<![\w.#])(\d*\.\d+)(?!\w|\.\d)")
 
 
 # Words that say a figure is a simulation's input, not its result. Looked for
 # in the sentence the figure is in, and only for the input itself.
 _INPUT_WORDS = re.compile(
     r"\bassum\w*|\binputs?\b|\bparameters?\b|\bgiven\b|\bgave\b|\bsets\b"
-    r"|\bset\s+(?:to|at)\b|\bI\s+set\b|\bcho(?:se|sen)\b|\bfixed\s+at\b", re.I)
+    r"|\bset\s+(?:to|at)\b|\bI\s+set\b|\bcho(?:se|sen)\b|\bfixed\s+at\b"
+    r"|\bhard-?coded\b|\bset\s+in\s+(?:the\s+)?(?:code|script|simulation|build)\b", re.I)
 _SENTENCE_END = re.compile(r"(?<!\d)[.!?](?=\s)|\n")
-# "fail_rate=0.46", "FAIL_RATE = 0.46": the figure written after a name, and
-# a script's own setting of a rate by name.
-_NAME_BEFORE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*=\s*$")
+# "fail_rate=0.46", "FAIL_RATE = 0.46", "fail_rate: 0.46": the figure
+# written after a name, and a script's own setting of a rate by name.
+_NAME_BEFORE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*[=:]\s*$")
 _RATE_SET_RE = re.compile(r"(?m)^\s*([A-Za-z_]\w*)\s*=\s*" + _RATE_LIT + r"\s*(?:#.*)?$")
+
+
+def _norm_line(t):
+    """A line as printed, for comparing: table bars, backticks and spacing
+    dropped, lower case."""
+    return re.sub(r"\s+", " ", re.sub(r"[|`]", " ", t or "")).strip().lower()
+
+
+def printed_lines(out):
+    """Every non-blank line a build printed, as _norm_line gives it."""
+    return {n for n in (_norm_line(l) for l in (out or "").splitlines()) if n}
 
 
 def input_names(code):
@@ -754,13 +772,17 @@ def _sentence(s, a, b):
     return s[start:e.start() if e else len(s)]
 
 
-def _names_its_input(s, m, p, names=None):
+def _names_its_input(s, m, p, names=None, printed=None):
     """True when the figure m in s is the input rate p itself (or 1 - p), as
     written, in a sentence that says it is an input: "0.46 is an input
     parameter", "assuming a probability of 0.46"; or written after the name
     the script sets it under, "fail_rate=0.46" for FAIL_RATE = 0.46 (`names`,
     from input_names). The 0.717 that 0.718 came back as is a result, and
-    stays refused, and so is "rate=0.46" when the script sets no "rate"."""
+    stays refused, and so is "rate=0.46" when the script sets no "rate".
+    Or on a line copied from what the build printed (`printed`, from
+    printed_lines), "0.46   767   901   0.8513" from a table of rates: there
+    0.46 is the row's setting, shown as printed. The input itself only: the
+    0.717 on such a line is still a result."""
     tok = m.group(1) or m.group(2)
     try:
         x = float(tok)
@@ -771,6 +793,11 @@ def _names_its_input(s, m, p, names=None):
         x, d = x / 100, d + 2
     if not any(round(q, d) == round(x, d) for q in (p, 1 - p)):
         return False
+    if printed:
+        a = s.rfind("\n", 0, m.start()) + 1
+        b = s.find("\n", m.end())
+        if _norm_line(s[a:b if b >= 0 else len(s)]) in printed:
+            return True
     n = _NAME_BEFORE.search(s, max(0, m.start() - 60), m.start())
     if n and (names or {}).get(n.group(1).lower()) is not None \
             and round(names[n.group(1).lower()], d) == round(x, d):
@@ -795,8 +822,15 @@ def figure_assumed(state, cfg, kind, payload, text):
     n_gates=10, trials=1000" or "with FAIL_RATE = 0.46", in a post that also
     said in so many words that 0.46 is an assumption. Of the twelve
     correction posts of 12-04 and 12-05, eight held such a line, and the
-    check as it stood refused all eight on it. The input written after the name the
-    script sets it under now passes too."""
+    check as it stood refused all eight on it. The input written after the
+    name the script sets it under now passes too.
+
+    Later on 12-05: post 4905 got past that and was refused for a row of
+    gate_order.py's own table of rates, "0.46   767   901   0.8513", quoted
+    as printed. The input on a line copied from the build's output now
+    passes; so do "fail_rate: 0.46", "hard-coded" and "set in the code".
+    And a fraction that ends its sentence, "the measured rate is 0.46.", is
+    now looked at: the closing period had hidden it."""
     t = text or ""
     names = {m.group(1).lower() for m in FILE_RE.finditer(t)}
     shown = public_build_outputs(state, cfg, t)
@@ -829,7 +863,7 @@ def figure_assumed(state, cfg, kind, payload, text):
             for c in code:
                 for k, val in input_names(_doc_text(cfg, c)).items():
                     names.setdefault(k, val)
-            if _names_its_input(body, m, p, names):
+            if _names_its_input(body, m, p, names, printed_lines(_doc_text(cfg, o))):
                 continue
             files = ", ".join(doc_label(c) for c in code)
             return (f"you give {m.group(0).strip()} as a result, and it is what {files} "
