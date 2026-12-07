@@ -512,9 +512,22 @@ def missing_kind(state, cfg, pid):
         # the two. The desk holds work in progress; a project draft is a note
         # ON the project and is what ready() counts. From the inside those are
         # the same act, and nothing said otherwise.
+        #
+        # ONLY A DRAFT WRITTEN FOR THIS PROJECT (2026-12-07). Project 52,
+        # "Join-witness", opened 12-06; the desk still held
+        # draft:tripwire_post_v3 from 11-30, the old tripwire post with
+        # 76.7% (767/1000) and 0.46 called "an empirical observation". Told
+        # to "FILE IT AS IT IS", riffle filed it into Join-witness as the
+        # project's draft (cycle 5570), one cycle after writing that doing
+        # so "would corrupt the project to game the bar". A desk draft
+        # older than the project was written for something else; only one
+        # written or changed since the project opened is pointed at.
         try:
             from agent import desk as _desk
-            _dd = [d for d in _desk.items(state) if d["kind"] == "draft"]
+            _opened = (state.db.execute("SELECT opened_at FROM projects WHERE id=?",
+                                        (pid,)).fetchone() or [""])[0] or ""
+            _dd = [d for d in _desk.items(state) if d["kind"] == "draft"
+                   and str(d["updated_at"] or "") >= str(_opened)]
         except Exception:
             _dd = []
         if _dd:

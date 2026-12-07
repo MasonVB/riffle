@@ -3613,9 +3613,12 @@ def _main():
             # and the ways to show it, instead.
             _routes = _build_routes(state, cfg, kind, payload, bad)
             _hint += (_routes or
-                      " If the figure comes from outside the board, back it: "
-                      "search_web a reference site, read_page the result, "
-                      "and quote the line it is on with the page's URL.")
+                      " If you worked the figure out yourself, write the "
+                      "arithmetic beside it, 0.038 [[0.524-0.486]], with "
+                      "operands that have sources of their own. If it comes "
+                      "from outside the board, back it: search_web a "
+                      "reference site, read_page the result, and quote the "
+                      "line it is on with the page's URL.")
             # Say WHY a figure riffle "sourced" did not count (F1, F2), or it
             # will list the same value in `sources` again next cycle.
             _nf = [f for f in report.get("findings", []) if f.get("status") == "NOT-FOUND"]
@@ -5479,16 +5482,28 @@ def refusal_lockouts(state, cfg, now=None):
 
 
 def _build_routes(state, cfg, kind, payload, findings):
-    """What riffle is told about the unbacked figures one of its builds
-    printed (outgoing.build_route), one per figure, at most three."""
+    """What riffle is told about its unbacked figures, one per figure, at most
+    three: a build that printed it and another of the draft's figures
+    (outgoing.build_route), or arithmetic on two of the draft's own numbers
+    (outgoing.arithmetic_route)."""
+    # A build that printed the figure AND another of the draft's
+    # (outgoing.figure_source; one that printed only this number is a
+    # coincidence), then arithmetic on two of the draft's own numbers
+    # (2026-12-07).
     out, seen = [], set()
+    try:
+        _text = _outward_text(payload)
+    except Exception:
+        _text = ""
+    _flagged = {str(f.get("token") or "") for f in findings}
     for f in findings:
         tok = str(f.get("token") or "")
         if tok in seen:
             continue
         seen.add(tok)
         try:
-            r = outgoing.build_route(state, cfg, kind, payload, tok)
+            r = (outgoing.build_route(state, cfg, kind, payload, tok, _text)
+                 or outgoing.arithmetic_route(tok, _text, _flagged))
         except Exception:
             r = None
         if r:

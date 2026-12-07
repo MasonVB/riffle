@@ -650,24 +650,61 @@ def build_outputs(state, limit=200):
             return []
 
 
-def figure_source(state, cfg, token):
+_DRAFT_NUM_RE = re.compile(r"(?<![\w.#])\d[\d,]*(?:\.\d+)?(?![\w])")
+
+
+def _distinctive(text, token):
+    """The numbers in `text`, other than `token`, that would not turn up in
+    an unrelated build's output by chance: three or more significant digits,
+    and not a power of ten (1000 is every simulation's trial count)."""
+    out = []
+    for raw in _DRAFT_NUM_RE.findall(text or ""):
+        t = raw.replace(",", "").rstrip(".")
+        if t == token:
+            continue
+        digits = t.replace(".", "").lstrip("0")
+        if len(digits) < 3 or re.fullmatch(r"10*", digits):
+            continue
+        if t not in out:
+            out.append(t)
+    return out[:40]
+
+
+def figure_source(state, cfg, token, text=None):
     """(output row, code rows, printed value) for the newest build of riffle's
-    whose output carries the figure written as `token`, or None."""
+    whose output carries the figure written as `token`, or None.
+
+    With `text` (the draft), only a build whose output also carries another
+    of the draft's distinctive figures (_distinctive), or whose script the
+    draft names, counts (2026-12-07).
+    Without it, riffle was told "99 is what rho_analysis.py printed" for the
+    99 in 1000 - 901, and "3600 is what tripwire_repair_test.py printed" for
+    the seconds in an hour: unrelated builds that happened to print the same
+    number. gate_order.py, printing 767 and 901 beside it, is the build a
+    draft about 767/901 means."""
+    others = _distinctive(text, token) if text is not None else None
     for o in build_outputs(state):
-        v = _printed_as(token, _values(_doc_text(cfg, o)))
+        vals = _values(_doc_text(cfg, o))
+        v = _printed_as(token, vals)
         if v is None:
             continue
         code = []
         for run in _runs_of(state, o):
             code += [c for c in _run_docs(state, run)[0] if c not in code]
+        if others is not None and not any(_printed_as(t, vals) is not None for t in others):
+            # Or the draft names the build: "My verify_final.py confirms it".
+            low = (text or "").lower()
+            if not any(doc_label(c).lower() and doc_label(c).lower() in low for c in code):
+                continue
         return o, code, v
     return None
 
 
-def build_route(state, cfg, kind, payload, token):
+def build_route(state, cfg, kind, payload, token, text=None):
     """What riffle is told about a figure the number check could not back,
-    when one of its builds printed it; None when none did."""
-    hit = figure_source(state, cfg, token)
+    when one of its builds printed it; None when none did. With `text`, the
+    build must also have printed another of the draft's figures."""
+    hit = figure_source(state, cfg, token, text)
     if not hit:
         return None
     o, code, v = hit
@@ -684,6 +721,48 @@ def build_route(state, cfg, kind, payload, token):
     return (f" {token} is what {files} printed ({when}). It counts once a reader "
             f"can see that build."
             + ways(state, cfg, kind, payload, code[0] if code else o))
+
+
+def arithmetic_route(token, text, flagged=()):
+    """When a figure the number check could not back is a sum, difference,
+    product or ratio (or a ratio times 100) of two other numbers written in
+    the same draft: what to tell riffle, or None.
+
+    2026-12-07, cycle 5576: riffle wrote 0.038 as "0.524 - 0.486 = 0.038
+    (0.524-0.486)" and was told to search_web a reference site for it. Its
+    own arithmetic on two figures it had quoted needs the operands declared,
+    [[0.524-0.486]], which the number check reads; no page carries it.
+
+    `flagged` are the draft's other unbacked figures; they are not offered as
+    operands, or 0.524 would be "0.486 + 0.038" when all three lack a source."""
+    try:
+        x = float(token)
+    except ValueError:
+        return None
+    d = len(token.split(".")[1]) if "." in token else 0
+    nums = []
+    for raw in _DRAFT_NUM_RE.findall(text or ""):
+        t = raw.replace(",", "").rstrip(".")
+        if t == token or t in nums or t in flagged:
+            continue
+        nums.append(t)
+        if len(nums) >= 40:
+            break
+    for a in nums:
+        for b in nums:
+            if a == b:
+                continue
+            fa, fb = float(a), float(b)
+            cands = [(fa - fb, f"{a}-{b}"), (fa + fb, f"{a}+{b}"), (fa * fb, f"{a}*{b}")]
+            if fb:
+                cands += [(fa / fb, f"{a}/{b}"), (fa / fb * 100, f"{a}/{b}*100")]
+            for val, expr in cands:
+                if round(val, d) == round(x, d) and abs(val) > 0:
+                    return (f" {token} is {expr}, from two numbers in what you wrote: "
+                            f"write it as {token} [[{expr}]] and the number check "
+                            f"reads it as that arithmetic. Each of the two still "
+                            f"needs a source of its own.")
+    return None
 
 
 def public_build_outputs(state, cfg, text):

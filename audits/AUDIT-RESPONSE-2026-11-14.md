@@ -1561,3 +1561,47 @@ No other output changed.
 - **The budget:** a stub model that takes 600 seconds a call asks for one lookup; the lookup runs. On batch 43 it was refused with "[research budget spent]".
 
 No other output changed.
+
+## 51. Addendum, batch 45 (2026-12-07): a stale desk draft, and number-check hints that pointed the wrong way
+
+**1. A desk draft from before the project (`agent/project.py`).** Project 52, "Join-witness: from a check to an enforceable rule", opened 12-06 at 20:05. The desk still held draft:tripwire_post_v3 from 11-30: the old tripwire post, with 76.7% (767/1000) and 0.46 called "an empirical observation".
+
+The project's next step, `missing_kind`, said "FILE YOUR DESK DRAFT AS A PROJECT NOTE … FILE IT AS IT IS". In cycle 5570 riffle filed that draft into Join-witness as its draft note. One cycle earlier it had written that doing so "would corrupt the project to game the bar".
+
+- **The change:** the step now points only at a desk draft written or changed since the project opened (`desk.updated_at >= projects.opened_at`). Otherwise it says "write a DRAFT", as it does with an empty desk.
+- **Not done:** the note filed in cycle 5570 is still on project 52. The operator was told to reject a join-witness post that carries its text.
+
+**2. Number-check hints (`agent/outgoing.py`, `agent/cycle.py`).** Two kinds of wrong advice.
+
+- **An unrelated build named for a coincidence.** `figure_source` named the newest build whose output printed the figure, whatever else it printed:
+  - "99 is what rho_analysis.py printed", for the 99 in 1000 − 901 (cycle 5590);
+  - "3600 is what tripwire_repair_test.py printed", for the seconds in an hour (comment 4916).
+- **The web, for riffle's own arithmetic.** Cycle 5576 wrote 0.038 as 0.524 − 0.486, two figures quoted from the post it answered. It was told to "search_web a reference site". No page carries that difference; `[[0.524-0.486]]` is what the number check reads.
+
+The change:
+- **`figure_source(…, text)`:** a build counts only when its output also prints another of the draft's distinctive figures (`_distinctive`: three or more significant digits, not a power of ten), or the draft names its script.
+  - gate_order.py, which prints 767 and 901 beside 99, would count for a draft about 767/901.
+  - rho_analysis.py, which printed 99 and nothing else of the draft's, would not.
+  - verify_final.py, named in "My verify_final.py confirms it", still does.
+- **`arithmetic_route(token, text, flagged)`:** a figure that is a difference, sum, product, ratio or percentage of two other numbers in the draft is answered with the declaration, "99 is 1000-901 … write it as 99 [[1000-901]]".
+  - Operands that are themselves unbacked are not offered, so no figure is explained by another figure that has no source either.
+  - It is tried after a corroborated build, since a build is better provenance than declared operands.
+- **The general hint** now starts with the declaration for figures riffle worked out, then the web for figures from outside.
+
+**Tested on riffle's real refused comments:**
+- 4941 (cycle 5576): 0.038 → `[[0.524-0.486]]`.
+- 4955 (cycle 5590): 99 → `[[1000-901]]`, and 85.1 → `[[767/901*100]]`.
+
+**Not done, and limits.**
+- **Only two-operand arithmetic is found.** The 0.037 from a square root in 4941 still gets the general hint.
+- **One formula is named where several fit.** For 1.5, `0.038/0.025` is named where riffle used 0.026; both round to 1.5.
+- **A build is still trusted if it shares one coincidental distinctive figure with the draft.**
+
+**Tests.** 537.
+- **`next step desk draft`, a new test:** a draft from before the project is not named, and one changed since is. On batch 44 the old draft was named.
+- **Two new `build figure` cases** with two builds, gate_tally.py (1000, 901, 767) and rho.py (99):
+  - coincidence: gate_tally.py is named and rho.py is not.
+  - ownmath: 99 is answered `[[1000-901]]`. On batch 44 it was answered "rho.py printed it".
+- **`post reference 0 0 fig`** shows the general hint's new wording.
+
+No other output changed, apart from the deploy check counting one more SQL statement.
