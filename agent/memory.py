@@ -724,6 +724,31 @@ def _unquoted_runs(text, n=6):
 _THREAD_REF_RE = re.compile(r"#(\d+)\s*[\"\u201c]([^\"\u201d]{6,})[\"\u201d]")
 
 
+# THE OPERATOR REFUSED NOTHING (2026-12-06). Of 40 reflections on 12-06 and
+# 12-07 the triage model's notes said "the operator refused" six times:
+# clearing the v3 desk slot (which the operator had asked for), a rule for
+# the witness digest, an increment to the answer drive. He refused none of
+# them. Where the cycle had some other refusal the note passed the refusal
+# test and was kept, and riffle then held, as history, that its operator had
+# said no. A note that says the operator refused, rejected, declined or
+# forbade something is kept only when an action of the cycle was rejected.
+_OPERATOR_REFUSED_RE = re.compile(
+    r"\b(?:operator|mason)\b[^.;\n]{0,60}?\b(?:refus|reject|declin|denied|deny|"
+    r"forb[ia]d|vetoed|turned down|said no|overruled)"
+    r"|\b(?:refused|rejected|declined|denied|vetoed|overruled|turned down)\b"
+    r"[^.;\n]{0,20}?\bby\s+(?:the|my)\s+operator\b", re.I)
+
+
+def operator_refusal(line, acts):
+    """Why a note that says the operator refused something cannot stand, or
+    None: no action of the cycle was rejected."""
+    if not _OPERATOR_REFUSED_RE.search(line or ""):
+        return None
+    if any((a["status"] or "") == "rejected" for a in acts):
+        return None
+    return "it says the operator refused something, and he rejected nothing in this cycle"
+
+
 def wrong_thread(state, line, grounds=""):
     """Why a note's "#N "title"" is not post N, or None: riffle has read N
     under another title, or N is one of its own actions named in the cycle's
@@ -827,7 +852,8 @@ Write every line as a note: one short statement standing on its own. Past
 tense, concrete, and about what happened rather than about the world.
 
 DO NOT WRITE:
-  - anything already in ALREADY REMEMBERED below, in any wording
+  - anything you already hold: every line is checked against your stored
+    notes, and one that repeats a stored note is dropped
   - the bare existence of a post you did not actually read
   - your goal weights, your caps, chain heads, or cycle numbers — those are
     in your record and you can look them up
@@ -992,6 +1018,17 @@ def reflect(state, cfg, log=None):
               "down. Do not write a reason that is not in this material \u2014 "
               "you have invented refusals before and then believed them for "
               "nine days.")
+    # WHAT DID NOT HAPPEN (2026-12-06): said plainly, since the triage model
+    # supplies a refusal, and an operator who refused, when none is shown.
+    _was_refused = _refusal_in("\n".join(material[:2]) + "\n" + "\n".join(
+        str(r["content"] or "") for r in _reasons) + "\n" + "\n".join(
+        f"{a['kind']} {a['status']}" for a in acts))
+    material.append(
+        ("" if _was_refused else "NOTHING WAS REFUSED IN THIS CYCLE.\n")
+        + ("Your operator rejected an action of this cycle (shown above)."
+           if any((a["status"] or "") == "rejected" for a in acts) else
+           "YOUR OPERATOR REFUSED NOTHING IN THIS CYCLE: whatever was stopped "
+           "was stopped by your own checks or the board, not by him."))
     if jrn:
         material.append("LOG:\n" + "\n".join(
             f"  [{j['level']}] {j['text'][:220]}" for j in jrn))
@@ -1006,10 +1043,19 @@ def reflect(state, cfg, log=None):
     #
     # It is also budgeted, so a long list cannot push out the cycle material
     # it is supposed to be compared against.
-    known = recent(state, 25)
-    _already = ("ALREADY REMEMBERED — do not restate any of these:\n"
-                + ("\n".join(f"  - {r['text']}" for r in known)
-                   or "  (nothing yet)"))[:2000]
+    #
+    # NOT SHOWN, ONLY COMPARED (2026-12-06). The triage model copied this
+    # list back. Of 40 reflections on 12-06 and 12-07, 26 notes were dropped
+    # as repeats of a stored note, the same few lines whatever the cycle had
+    # done ("I proposed adding a new increment to the 'answer' drive to track
+    # the repair names of the rain gauge's paper strip" in eight cycles), and
+    # nothing was kept. The repeat test below (_known_runs) is what stops a
+    # repeat, and it needs no list in the prompt: the notes are compared,
+    # against 60 of them now, not 25, and the model is told so.
+    known = recent(state, 60)
+    _already = ("YOUR STORED NOTES are checked for you: a line that repeats "
+                "one is dropped. Write what THIS cycle adds, from the material "
+                "below, and nothing else.")
     _rest = "\n\n".join(material)[:7000 - len(_already) - 2]
 
     from agent import cortex
@@ -1126,7 +1172,8 @@ def reflect(state, cfg, log=None):
         if len(line) < 20:
             return None
         why = (unfounded(line, _grounds, _prompt_runs, _done, _known_runs)
-               or wrong_thread(state, line, _grounds))
+               or wrong_thread(state, line, _grounds)
+               or operator_refusal(line, acts))
         if why:
             _dropped.append((line, why))
             return None

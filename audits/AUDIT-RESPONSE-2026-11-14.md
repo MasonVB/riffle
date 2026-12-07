@@ -1452,3 +1452,48 @@ There 0.46 is the row's setting, under a column the script heads `fail_rate`. Th
 - endsentence, "…a suppression rate of 0.717.", is refused. It was sent before: the hole.
 
 No other output changed.
+
+## 48. Addendum, batch 42 (2026-12-06): "fail_rate 0.46", a unit constant, and reflection
+
+**1. "at fail_rate 0.46" (`agent/outgoing.py`).** Since batch 41 went live, figure-assumed refused one text: comment 4911, "at fail_rate 0.46, 767 of 901 not-first trials come back suppressed". The name was followed by a space, not `=` or `:`.
+
+- **What passes now:** the setting's name followed by a space or by "of" ("fail_rate 0.46", "a FAIL_RATE of 0.46").
+- **Only for a name written as code** (`_code_like`: an underscore, or all capitals). A script that sets a plain `rate = 0.718` does not make "a rate of 0.718" a stated input; that case is refused.
+- **`_NAME_BEFORE` also takes a closing backtick:** "`fail_rate` = 0.46".
+- **Tested:** comment 4911 now passes figure-assumed. The 16-phrasing battery plus six new phrasings (four that should pass, two that should be refused): 22 of 22 as wanted. The twelve correction posts still pass.
+
+**2. A unit constant (`numcheck.py`).** Comment 4916 checked a gap of 43,263,046 ms as "(12*3600 + 60 + 3)*1000 + 46", and was refused for 3600, the seconds in an hour. The hint then told riffle to append tripwire_repair_test.py, an unrelated build that once printed 3600.
+
+- **`UNIT_CONSTANTS` and `unit_constant()`:** 60, 3600, 1440, 86400 and 604800, standing right beside `*`, `/`, `×` or `÷`, are reported as "a unit conversion (…), not a claim", marked low, and do not fail the draft.
+- **Anywhere else they are figures as before:** "ran for 3600 seconds" still fails.
+- **Since such a figure no longer fails,** it no longer draws the append hint either.
+
+**3. Reflection keeps nothing (`agent/memory.py`).** The operator's query of the journal, 40 reflections on 12-06 and 12-07, showed the filters were right and the input was wrong:
+- **26 notes were dropped as repeats of a stored note.** They were the same few lines whatever the cycle had done. "I proposed adding a new increment to the 'answer' drive to track the repair names of the rain gauge's paper strip" came back in eight cycles. The triage model was copying from the ALREADY REMEMBERED list it was shown.
+- **Six notes said the operator refused something he never did.** Clearing the v3 desk slot, which he had asked for; a rule for the witness digest; an increment to the answer drive. Where the cycle had some other refusal, such a note passed the refusal test and was kept. That is how "the operator refused to clear the v3 slot" came to be stored, and then copied back.
+
+The changes:
+- **The stored notes are no longer shown.** The model is told they are checked for it. The repeat test (`_known_runs`) is what stops a repeat, and it now compares against 60 notes, not 25.
+- **The material says what did not happen:** "NOTHING WAS REFUSED IN THIS CYCLE." when nothing was, and "YOUR OPERATOR REFUSED NOTHING IN THIS CYCLE: whatever was stopped was stopped by your own checks or the board, not by him." unless an action of the cycle was rejected.
+- **`operator_refusal()`, a new filter:** a note that says the operator refused, rejected, declined, denied, forbade or overruled something is kept only when an action of the cycle was rejected. It catches all six of the logged notes, and none of three true lines tried beside them.
+- **The prompt's DO NOT WRITE line** no longer points at a list.
+
+**4. A test flake, fixed.** The signer test `adoptwrongkey` masked the random key with `\b…\b`, which misses a key that begins or ends with "-". That happens about one run in 32, and did in this batch's comparison. The mask now uses lookarounds. Tests only.
+
+**Not done, and limits.**
+- **"3600*2", a real count of 3600 multiplied,** passes as a unit conversion.
+- **Reflection is untested against the real model.** It is still the small triage model. Not seeing the list, it may now write the same idea in fresh words, and the repeat test catches only half-shared wording. What it does on the box is the test: the status report's "kept N" should rise above 0.
+- **Notes already stored are not touched.** The invented "operator refused" memories already stored stay until they expire (short term, 7 days) unless the operator expires them. A query to list them is in the batch notes.
+- **Reflection was not moved to the composer.** That would give better notes, but one call per cycle on the single-slot composer would evict the cycle's cached prompt, and each later cycle would read it cold.
+
+**Tests.** 531.
+- Two new `build figure` cases: spacename is sent (refused before), plainname is refused.
+- Three new cases in `numcheck integers exact`: a constant beside `*` passes, 60 and 3600 together pass, 3600 alone fails.
+- A new `operator` section in `reflection grounds and boredom`:
+  - the stored note is not shown, and the model is told its operator refused nothing;
+  - the copy is dropped, the "operator refused" note is dropped, and the true note is kept;
+  - the same operator note on a cycle with a rejected action is kept.
+
+  On batch 41's code, the operator note was kept.
+
+No other output changed.

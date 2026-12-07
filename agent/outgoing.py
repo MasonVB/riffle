@@ -92,7 +92,8 @@ WHAT THESE CANNOT DO, said here and in AUDIT-RESPONSE section 23:
     one of the words in _INPUT_WORDS ("assuming", "input", "parameter",
     "given", "sets", "hard-coded" ...), whatever else the sentence says;
     so does the input written after the name the script sets it under
-    ("fail_rate=0.46", "fail_rate: 0.46"), and the input on a line copied
+    ("fail_rate=0.46", "fail_rate: 0.46", and for a name written as code
+    "fail_rate 0.46" and "a FAIL_RATE of 0.46"), and the input on a line copied
     from what the build printed (a row of its table of rates). A result
     that only echoes the input (0.717 from 0.718) is refused in all of
     these. "The 0.46 row" names the input with none of them, and is
@@ -733,7 +734,17 @@ _INPUT_WORDS = re.compile(
 _SENTENCE_END = re.compile(r"(?<!\d)[.!?](?=\s)|\n")
 # "fail_rate=0.46", "FAIL_RATE = 0.46", "fail_rate: 0.46": the figure
 # written after a name, and a script's own setting of a rate by name.
-_NAME_BEFORE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*[=:]\s*$")
+_NAME_BEFORE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)`?\s*[=:]\s*$")
+# "at fail_rate 0.46", "a FAIL_RATE of 0.46" (comment 4911, 2026-12-06): the
+# name with only a space or "of" before the figure. Taken only for a name
+# written as code (_code_like), so a script's plain `rate = 0.46` does not
+# turn "a failure rate of 0.46" into a stated input.
+_NAME_SPACE_BEFORE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)`?\s+(?:of\s+)?$")
+
+
+def _code_like(name):
+    """A name only code would write: fail_rate, FAIL_RATE. Not rate, Rate."""
+    return "_" in name.strip("_") or (len(name) >= 2 and name.isupper())
 _RATE_SET_RE = re.compile(r"(?m)^\s*([A-Za-z_]\w*)\s*=\s*" + _RATE_LIT + r"\s*(?:#.*)?$")
 
 
@@ -799,6 +810,10 @@ def _names_its_input(s, m, p, names=None, printed=None):
         if _norm_line(s[a:b if b >= 0 else len(s)]) in printed:
             return True
     n = _NAME_BEFORE.search(s, max(0, m.start() - 60), m.start())
+    if not n:
+        n = _NAME_SPACE_BEFORE.search(s, max(0, m.start() - 60), m.start())
+        if n and not _code_like(n.group(1)):
+            n = None
     if n and (names or {}).get(n.group(1).lower()) is not None \
             and round(names[n.group(1).lower()], d) == round(x, d):
         return True

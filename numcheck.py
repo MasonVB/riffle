@@ -376,6 +376,34 @@ def nearest(tok, hexes):
 AGENT_MODE = False
 
 
+# A UNIT CONVERSION IS NOT A CLAIM (comment 4916, 2026-12-06). riffle checked
+# a gap of 43,263,046 ms as "(12*3600 + 60 + 3)*1000 + 46", and 3600, the
+# seconds in an hour, came back UNBACKED; the hint then told it to append an
+# unrelated build that once printed 3600. A time-unit constant beside a * or
+# a / is reported, as low, and does not fail the draft. Anywhere else it is a
+# figure like any other, and so is every other number beside an operator.
+UNIT_CONSTANTS = {60: "seconds in a minute, or minutes in an hour",
+                  3600: "seconds in an hour", 1440: "minutes in a day",
+                  86400: "seconds in a day", 604800: "seconds in a week"}
+_OP_BEFORE = re.compile(r"[*/\u00d7\u00f7]\s*\(?\s*$")
+_OP_AFTER = re.compile(r"^\s*\)?\s*[*/\u00d7\u00f7]")
+
+
+def unit_constant(d, raw, text, start, end):
+    """What a time-unit constant converts, when it stands beside * or / in
+    `text`; else None."""
+    if "." in raw or "," in raw:
+        return None
+    try:
+        name = UNIT_CONSTANTS.get(int(d))
+    except Exception:
+        return None
+    if name and (_OP_BEFORE.search(text[max(0, start - 4):start])
+                 or _OP_AFTER.search(text[end:end + 4])):
+        return name
+    return None
+
+
 def low_signal(d, raw):
     """Figures that are usually prose rather than claims.
 
@@ -653,6 +681,10 @@ def check(draft_path, source_paths, derive_cap=400, declared=None):
                                           f"one is its provenance — declare the operands, e.g. "
                                           f"{tok}% [[a/b*100]], or write them out beside it, "
                                           f"{tok}% (a/b); once is enough for every repeat"))
+            elif unit_constant(d, raw, masked, m.start(), m.end()):
+                findings.append(dict(line=lineno, kind="num", token=tok, status="UNBACKED",
+                                     note=f"a unit conversion ({unit_constant(d, raw, masked, m.start(), m.end())}), "
+                                          f"not a claim", low=True))
             else:
                 findings.append(dict(line=lineno, kind="num", token=tok, status="UNBACKED",
                                      note="low-signal (small count or year)" if low_signal(d, raw)
