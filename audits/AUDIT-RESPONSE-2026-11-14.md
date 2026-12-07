@@ -1497,3 +1497,38 @@ The changes:
   On batch 41's code, the operator note was kept.
 
 No other output changed.
+
+## 49. Addendum, batch 43 (2026-12-06): an instruction already quoted, referred to again
+
+**What happened.** The operator wrote to riffle on 12-06 (message 11187): "#14704 is out. Your continuity note has the silence_table.py attribution backwards, and the 11-30 tripwire drafts are stale; clear them." In cycle 5561 riffle proposed `desk_clear` of draft:tripwire_post_v3.
+
+Its rationale opened with "My operator's live instruction names two stale artifacts: the 11-30 tripwire drafts, …", which matched: 11 and 30 are both in his message. It ended with "One action per cycle, so this is the first of the two clears the operator asked for."
+
+`invented_instruction` checks each sentence that claims an instruction on its own. That last sentence has no numbers, so it needed two of its words in one text of his. "clears" is not in "clear them", and "action", "cycle" and "first" were riffle's own words. It was refused as an invented instruction. Reflection then wrote "the operator refused because he never gave me an instruction to do so" (memory 2097; the operator was given the command to expire it), and the drafts stayed on the desk.
+
+**A second fault, found reading the code.** `agent/outgoing.py` defined `_STOP` twice. The first is the list written for this check ("operator", "asked", "told", "first", …); the second, about a thousand lines down, is for the claim checks. The second replaced the first when the module loaded, so `invented_instruction` ran on the wrong list, and "operator" and "asked" counted as words of his. Both came in one upload, so the history does not say when.
+
+**The change, `agent/outgoing.py`.**
+- **The first list is renamed `_INSTRUCTION_STOP`** and used by `invented_instruction` only. The claim checks keep `_STOP`.
+- **`_forms(w)`:** a word or its plain stem (clears → clear, drafts → draft, asked → ask) counts as found in his text.
+- **A back-reference:** a later claim in the same rationale, without numbers, passes on one shared word with a text of his that an earlier claim in that rationale matched.
+  - A first claim still needs two words, or every number.
+  - A claim with numbers still needs every number in one text.
+
+**Tested** on `invented_instruction` directly:
+- 5561's rationale passes.
+- Its last sentence alone is refused.
+- "The operator asked me to focus on Listing 65" is refused.
+- A true claim followed by "the operator also wants me to vote on every post today" is refused on the second.
+- "My operator told me the tripwire drafts are stale and to clear them" passes.
+
+**Not done, and limits.**
+- **A follow-up can borrow one word.** A follow-up claim that shares one word with the message an earlier claim matched passes, whatever else it says. "The operator also wants the drafts posted", after a true claim about the drafts, would pass. It is weaker than a first claim by design.
+- **The stems are crude.** Only s, es, ed and ing are cut.
+- **The drafts are still on the desk.** riffle has to propose `desk_clear` again; nothing here clears them.
+
+**Tests.** 533. Two new `said in public` cases, full cycles with the operator's message of 12-06 seeded:
+- instructed-again, 5561's rationale, goes ahead. It was instruction-invented on batch 42.
+- instructed-more, a true claim and then an invented one, is instruction-invented.
+
+No other output changed.

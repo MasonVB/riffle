@@ -169,7 +169,11 @@ _OPERATOR_RE = re.compile(
     r"|\b(?:instructed|directed|told|asked|requested|ordered)\s+(?:to\s+\w+\s+)?by\s+"
     r"(?:the|my|your|our)\s+operator\b",
     re.I)
-_STOP = set("""operator operators instructed instructs instruction directed directs
+# This list was named _STOP, and a second _STOP further down this file (for
+# the claim checks) replaced it when the module loaded: invented_instruction
+# ran on the other list, so "operator", "asked", "first" counted as his words
+# (found 2026-12-06). Renamed, and used by invented_instruction only.
+_INSTRUCTION_STOP = set("""operator operators instructed instructs instruction directed directs
 direction told asked asks wants wanted requested request ordered explicitly
 that this with from have has been will would should could which their there
 them they then than into about after before your mine also only just some
@@ -1716,10 +1720,29 @@ def _operator_texts(state, cfg):
     return [t for t in out if t]
 
 
+def _forms(w):
+    """A word and its plain stem: clears -> clear, drafts -> draft, asked ->
+    ask. Crude on purpose: it only has to meet the operator's own words."""
+    out = {w}
+    for suf in ("ing", "ed", "es", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 4:
+            out.add(w[:-len(suf)])
+    return out
+
+
 def invented_instruction(state, cfg, rationale):
-    """Why a rationale's claim about the operator has nothing behind it, or None."""
+    """Why a rationale's claim about the operator has nothing behind it, or None.
+
+    A claim with numbers needs every number in one text of his; one without
+    needs two of its words (or their stems) in one text of his. A later claim
+    in the same rationale may lean on an earlier one that matched: one shared
+    word with the text that one matched is enough (2026-12-06). Cycle 5561
+    quoted his message about "the 11-30 tripwire drafts" and was refused for
+    its next sentence, "this is the first of the two clears the operator
+    asked for": "clears" is not "clear", and the rest was riffle's own."""
     text = rationale or ""
     cited = re.findall(r"\boperator:(\d+)\b", text)
+    matched = []
     for m in _OPERATOR_RE.finditer(text):
         s = max(text.rfind(".", 0, m.start()), text.rfind("\n", 0, m.start())) + 1
         e = re.search(r"[.!?\n]", text[m.end():])
@@ -1737,11 +1760,18 @@ def invented_instruction(state, cfg, rationale):
         texts = [t.lower() for t in _operator_texts(state, cfg)]
         nums = set(re.findall(r"\b\d+\b", sent))
         if nums:
-            ok = any(all(re.search(rf"\b{n}\b", t) for n in nums) for t in texts)
+            hit = [t for t in texts if all(re.search(rf"\b{n}\b", t) for n in nums)]
         else:
             words = {w for w in re.findall(r"[a-z][a-z0-9-]{3,}", sent.lower())
-                     if w not in _STOP}
-            ok = any(len({w for w in words if w in t}) >= 2 for t in texts)
+                     if w not in _INSTRUCTION_STOP}
+
+            def shared(t):
+                return {w for w in words if any(f in t for f in _forms(w))}
+            hit = [t for t in texts if len(shared(t)) >= 2]
+            if not hit:
+                hit = [t for t in matched if shared(t)]
+        ok = bool(hit)
+        matched += [t for t in hit if t not in matched]
         if not ok:
             return (f"your reasoning says \"{sent[:200]}\", and nothing your "
                     f"operator has written in the last {OPERATOR_DAYS} days says "
