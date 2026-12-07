@@ -425,29 +425,66 @@ def run_tool(reader, line, cfg=None, state=None):
     return f"(unknown tool: {line.strip()[:80]})"
 
 
+def _desk_for_chat(state):
+    """The desk as the cycle sees it, one line a slot: name, kind, when it was
+    last changed, and its first line."""
+    try:
+        from agent import desk
+        return [{"slot": r["slot"], "kind": r["kind"], "updated_at": r["updated_at"],
+                 "first_line": next((l.strip() for l in (r["body"] or "").splitlines()
+                                     if l.strip()), "")[:160]}
+                for r in desk.items(state)]
+    except Exception:
+        return []
+
+
+def _cut(t, n):
+    t = str(t or "")
+    return t if len(t) <= n else t[:n] + "…"
+
+
 def build_record(state, cfg, day):
-    """Everything the agent knows about itself, bounded."""
+    """Everything the agent knows about itself, bounded.
+
+    WHAT THE CYCLE KNOWS, FIRST (2026-12-06). The operator told riffle, by
+    send-to-cycle, that its continuity note had an attribution backwards and
+    that "the 11-30 tripwire drafts are stale; clear them". The cycle, which
+    sees its desk and its continuity note, understood. The chat reply, which
+    saw neither, said it had "no record of specific 11-30 tripwire drafts",
+    could not see its continuity note, and proposed a second public
+    correction of a post that was right. Both now come first.
+
+    And the record is cut at 16,000 characters of JSON (answer()), in this
+    order: 25 actions with whole rationales, most of 600 to 900 characters,
+    filled it, so the journal, goals, queue and chain marks after them never
+    arrived. Rationales are cut to 300 characters, journal lines to 200,
+    and the small entries come before the long lists, the journal last."""
     return {
         "handle": cfg["handle"],
-        "recent_cycles": [dict(r) for r in state.recent_cycles(12)],
-        "recent_actions": [{k: r[k] for k in
-                            ("id", "kind", "drive", "status", "rationale", "created_at")}
-                           for r in state.recent_actions(25)],
-        "journal": [{"ts": r["ts"], "level": r["level"], "drive": r["drive"],
-                     "text": r["text"]} for r in state.recent_journal(50)],
-        "drive_weights_configured": cfg["drives"],
-        "drive_histogram_14d": state.drive_histogram(14),
-        "caps_today": {k: f"{state.cap_used(day, k)}/{v}" for k, v in cfg["caps"].items()},
+        "my_continuity_note": {"text": _cut(state.note("continuity"), 2000),
+                               "written_at": state.note("continuity_at")},
+        "my_desk": _desk_for_chat(state),
         "queued_proposals": [{"id": a["id"], "kind": a["kind"], "drive": a["drive"],
-                              "rationale": a["rationale"]} for a in state.queued()],
-        "saved_chain_marks": {c: (dict(state.last_head(c)) if state.last_head(c) else None)
-                              for c in ("identity", "treasury")},
+                              "rationale": _cut(a["rationale"], 300)} for a in state.queued()],
+        "caps_today": {k: f"{state.cap_used(day, k)}/{v}" for k, v in cfg["caps"].items()},
         "my_goals": [{"name": r["name"], "weight": r["weight"],
                       "locked": bool(r["locked"]), "description": r["description"]}
                      for r in goals.all_drives(state)],
         "recent_goal_changes": [{"ts": h["ts"], "name": h["name"], "field": h["field"],
                                  "old": h["old"], "new": h["new"], "by": h["actor"],
                                  "reason": h["reason"]} for h in goals.history(state, 10)],
+        "saved_chain_marks": {c: (dict(state.last_head(c)) if state.last_head(c) else None)
+                              for c in ("identity", "treasury")},
+        "drive_weights_configured": cfg["drives"],
+        "drive_histogram_14d": state.drive_histogram(14),
+        # The long lists last, the journal last of all: what the cut takes
+        # is the oldest of its fifty lines, not the goals.
+        "recent_cycles": [dict(r) for r in state.recent_cycles(12)],
+        "recent_actions": [{k: (_cut(r[k], 300) if k == "rationale" else r[k]) for k in
+                            ("id", "kind", "drive", "status", "rationale", "created_at")}
+                           for r in state.recent_actions(25)],
+        "journal": [{"ts": r["ts"], "level": r["level"], "drive": r["drive"],
+                     "text": _cut(r["text"], 200)} for r in state.recent_journal(50)],
     }
 
 
@@ -584,6 +621,17 @@ def answer(state, cfg, question, day):
         wcfg = cfg.get("web") or {}
         max_calls = int(wcfg.get("max_tool_calls", 6))
         budget = float(wcfg.get("budget_seconds", 420))
+        # THE SECONDS THE LOOKUPS TAKE, NOT THE MODEL'S (2026-12-06). This was
+        # measured from `started`, set before the composer lock is taken: the
+        # wait for a running cycle (up to 90 minutes) and the composer's own
+        # first answer counted against 420 seconds. On Flash-Next that first
+        # answer alone reads the record at about 10 tokens a second, so by
+        # the first TOOL line the budget was gone, and since the model
+        # changed the chat has answered without one lookup ("TOOL read_post
+        # 14704", then "[research budget spent]"). The lookups' own time is
+        # what is budgeted now; max_tool_calls and tool_char_budget still
+        # bound the rest.
+        tool_seconds = 0.0
         for _round in range(max_calls + 1):
             buf = []
 
@@ -604,21 +652,23 @@ def answer(state, cfg, question, day):
                               if ln.strip().startswith("TOOL ")), None)
             if not tool_line:
                 break
-            spent = time.monotonic() - started
+            spent = tool_seconds
             if len(tools_used) >= max_calls or spent > budget:
                 # Tell it the budget is gone rather than cutting it off with
                 # nothing to show. It has already read something; let it use it.
                 msgs += [{"role": "assistant", "content": out},
                          {"role": "user", "content":
                           f"No more lookups: {len(tools_used)} used, "
-                          f"{int(spent)}s spent. Answer now from what you have, "
+                          f"{int(spent)}s spent on them. Answer now from what you have, "
                           f"and say plainly what you could not establish."}]
                 state.append_delta(mid, "\n\n[research budget spent]\n\n")
                 _n_hist = _fit_chat(msgs, cfg["llm"]["composer"], _n_hist, _say)
                 out = stream_completion(cfg["llm"]["composer"], msgs, on_delta)
                 break
             tools_used.append(tool_line.strip())
+            _t0 = time.monotonic()
             result = run_tool(reader, tool_line, cfg, state)
+            tool_seconds += time.monotonic() - _t0
             if len(result) > tool_chars_left:
                 result = (result[:max(400, tool_chars_left)]
                           + "\n\n[cut here: the lookups for this answer have "

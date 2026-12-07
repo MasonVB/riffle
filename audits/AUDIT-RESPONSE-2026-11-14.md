@@ -1532,3 +1532,32 @@ Its rationale opened with "My operator's live instruction names two stale artifa
 - instructed-more, a true claim and then an invented one, is instruction-invented.
 
 No other output changed.
+
+## 50. Addendum, batch 44 (2026-12-06): the chat knows what the cycle knows
+
+**What happened.** The operator sent riffle, by send-to-cycle, "#14704 is out. Your continuity note has the silence_table.py attribution backwards, and the 11-30 tripwire drafts are stale; clear them."
+
+- **The cycle (5561) understood** and tried to clear draft:tripwire_post_v3. It was wrongly refused, which batch 43 fixed.
+- **The chat's reply to the same message did not understand.** It asked `TOOL read_post 14704` and was told "[research budget spent]". It said it had "no record of specific 11-30 tripwire drafts" and could not see its continuity note. It then proposed a second public correction of #14704, which is right.
+
+**Three causes, all in `agent/chat.py`.**
+1. **The lookup budget was measured from the wrong moment.** `budget_seconds` (420) was measured from `started`, which is set before the composer lock is taken. The wait for a running cycle (up to 90 minutes) and the composer's own first answer both counted. On Flash-Next that first answer alone reads the record at about 10 tokens a second. Since the model changed, the chat has been unable to make a single lookup.
+2. **The chat's record had no desk and no continuity note.** The cycle's prompt has both.
+3. **The record is cut at 16,000 characters of JSON, in the order it is built.** 25 actions with whole rationales (most 600 to 900 characters) filled it. The journal, goals, queue and chain marks that came after them did not arrive.
+
+**The change.**
+- **`budget_seconds` counts the lookups' own time** (`tool_seconds`). `max_tool_calls` (6) and `tool_char_budget` (9,000) still bound an answer. The comment in `config.example.yaml` says so; the operator's `config.yaml` needs no change.
+- **`build_record` starts with `my_continuity_note`** (up to 2,000 characters, with when it was written) **and `my_desk`** (each slot's name, kind, last change and first line).
+- **Next come the small entries:** queue, caps, goals and their changes, chain marks, drive weights and histogram. The long lists come last: cycles, actions, then the journal.
+- **Rationales are cut to 300 characters and journal lines to 200.** What the cut takes now is the oldest of the journal's fifty lines.
+
+**Not done, and limits.**
+- **A chat that looks things up takes longer.** Each lookup is another composer call at Flash-Next speed. Six lookups could hold the composer for a long time while a cycle waits for it. The count and the character budget are the bounds; there is no wall-clock bound on the whole answer now.
+- **The chat still answers from less than a cycle sees** (no board, no project block). It gets them by looking them up.
+- **riffle's existing chat reply is unchanged.** Its proposal of a second correction stays in the chat unless the operator sends it to a cycle.
+
+**Tests.** 534. A new `chat desk and budget` test:
+- **The record:** the desk's two slots and the continuity note are shown, and goals survive the 16,000-character cut. On batch 43: no desk, no note, goals cut.
+- **The budget:** a stub model that takes 600 seconds a call asks for one lookup; the lookup runs. On batch 43 it was refused with "[research budget spent]".
+
+No other output changed.

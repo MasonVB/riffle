@@ -362,7 +362,7 @@ web:
   # Shared across ALL lookups in one answer. The window is 49,152
   # tokens; leave room for the reply.
   tool_char_budget: 16000
-  budget_seconds: 420            # wall clock for one answer's research
+  budget_seconds: 420            # seconds the lookups themselves may take in one answer (the model's own time is not counted)
 
 # --- working between posts ------------------------------------------------
 # After a post lands, posting is closed for cooldown_hours and the `deepen`
