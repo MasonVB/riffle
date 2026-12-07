@@ -491,7 +491,13 @@ class State:
                                (kind, str(ref))).fetchone() is not None
 
 
-INSTR_SCHEMA = '\nCREATE TABLE IF NOT EXISTS instructions (\n  id INTEGER PRIMARY KEY, ts TEXT, text TEXT NOT NULL,\n  cycles_left INTEGER NOT NULL DEFAULT 1,\n  cycles_total INTEGER NOT NULL DEFAULT 1,\n  spent_at TEXT, source TEXT);\n'
+INSTR_SCHEMA = ('\nCREATE TABLE IF NOT EXISTS instructions (\n  id INTEGER PRIMARY KEY, ts TEXT, text TEXT NOT NULL,\n  cycles_left INTEGER NOT NULL DEFAULT 1,\n  cycles_total INTEGER NOT NULL DEFAULT 1,\n  spent_at TEXT, source TEXT);\n'
+                # Which cycles carried an instruction, and the one that said
+                # it was done (2026-12-07): see finish_instructions.
+                '\nCREATE TABLE IF NOT EXISTS instruction_cycles (\n'
+                '  instruction_id INTEGER NOT NULL, cycle_id INTEGER NOT NULL,\n'
+                '  done INTEGER NOT NULL DEFAULT 0, ts TEXT,\n'
+                '  PRIMARY KEY (instruction_id, cycle_id));\n')
 
 
 ASK_SCHEMA = """
@@ -581,7 +587,7 @@ def answer_question(state, qid, answer):
 # rather than a clock: a wake is the unit of attention here, so it is the unit
 # an instruction should be spent in.
 
-def add_instruction(state, text, cycles=1, source="chat"):
+def add_instruction(state, text, cycles=3, source="chat"):
     text = " ".join((text or "").split())[:1200]
     if len(text) < 4:
         return None
@@ -603,7 +609,7 @@ def live_instructions(state):
         return []
 
 
-def spend_instructions(state, ids=None):
+def spend_instructions(state, ids=None, cycle_id=None):
     """Charge the instructions the composer actually saw, one cycle each.
 
     Called once the composer has ANSWERED, not when the cycle reads them.
@@ -623,6 +629,10 @@ def spend_instructions(state, ids=None):
 
     Called without ids it charges everything live, which is the old
     behaviour and is still right for callers that have no snapshot.
+
+    With `cycle_id`, the cycle is recorded against each instruction it
+    carried (instruction_cycles), so the next cycle can be shown what was
+    already done for it (instruction_history).
     """
     rows = live_instructions(state)
     if ids is not None:
@@ -636,8 +646,86 @@ def spend_instructions(state, ids=None):
         " spent_at = CASE WHEN cycles_left - 1 <= 0 THEN ? ELSE spent_at END"
         f" WHERE cycles_left > 0 AND id IN ({marks})",
         (utcnow(), *[r["id"] for r in rows]))
+    if cycle_id is not None:
+        state.db.executescript(INSTR_SCHEMA)
+        state.db.executemany(
+            "INSERT OR IGNORE INTO instruction_cycles (instruction_id, cycle_id, done, ts)"
+            " VALUES (?,?,0,?)", [(r["id"], int(cycle_id), utcnow()) for r in rows])
     state.db.commit()
     return rows
+
+
+# AN INSTRUCTION LASTS UNTIL IT IS DONE (the operator, 2026-12-07).
+#
+# An instruction lasted one cycle by default, and a cycle takes one action.
+# Anything that took two steps lost the second: "clear draft v3 and v2" got
+# v2 cleared (cycle 5577) and v3 forgotten; a clear the gate wrongly refused
+# (cycle 5561) took the instruction with it; "read the note, then fix it"
+# could never be done at all. Now it lasts up to the cycles it was given
+# (three by default), each cycle carrying it is shown what the earlier ones
+# did for it, and riffle ends it by setting "done" on the action that
+# finishes the job. A refused action does not end it, and still counts
+# against its cycles, so an instruction cannot steer forever.
+
+def instruction_history(state, iid, limit=6):
+    """The cycles that carried instruction `iid`, oldest first: cycle id,
+    drive, outcome, notes, and the action it proposed (kind, status,
+    payload)."""
+    try:
+        state.db.executescript(INSTR_SCHEMA)
+        rows = state.db.execute(
+            "SELECT ic.cycle_id, ic.done, c.outcome, c.notes FROM instruction_cycles ic"
+            " LEFT JOIN cycles c ON c.id = ic.cycle_id"
+            " WHERE ic.instruction_id=? ORDER BY ic.cycle_id LIMIT ?", (iid, limit)).fetchall()
+        out = []
+        for r in rows:
+            a = state.db.execute("SELECT kind, status, payload FROM actions WHERE cycle_id=?"
+                                 " ORDER BY id LIMIT 1", (r["cycle_id"],)).fetchone()
+            # Why a step was refused is in what riffle was told ("Cycle N ·
+            # I did not send that: ..."), not in the cycle's notes, which
+            # often hold its own rationale.
+            m = state.db.execute(
+                "SELECT content FROM messages WHERE role IN ('report','error')"
+                " AND content LIKE ? ORDER BY id DESC LIMIT 1",
+                (f"Cycle {r['cycle_id']} %",)).fetchone()
+            told = (m["content"].split("\u00b7", 1)[-1].strip() if m else "") or ""
+            out.append({"cycle_id": r["cycle_id"], "done": bool(r["done"]),
+                        "outcome": r["outcome"], "notes": r["notes"], "told": told,
+                        "kind": a["kind"] if a else None, "status": a["status"] if a else None,
+                        "payload": a["payload"] if a else None})
+        return out
+    except Exception:
+        return []
+
+
+def finish_instructions(state, ids, cycle_id):
+    """Instructions `ids` are done, as cycle `cycle_id` said: no cycles left,
+    and that cycle marked as the one that finished them."""
+    ids = [int(i) for i in ids or []]
+    if not ids:
+        return 0
+    state.db.executescript(INSTR_SCHEMA)
+    marks = ",".join("?" for _ in ids)
+    c = state.db.execute(
+        "UPDATE instructions SET cycles_left = 0, spent_at = COALESCE(spent_at, ?)"
+        f" WHERE id IN ({marks})", (utcnow(), *ids))
+    state.db.executemany(
+        "INSERT INTO instruction_cycles (instruction_id, cycle_id, done, ts) VALUES (?,?,1,?)"
+        " ON CONFLICT(instruction_id, cycle_id) DO UPDATE SET done=1",
+        [(i, int(cycle_id), utcnow()) for i in ids])
+    state.db.commit()
+    return c.rowcount
+
+
+def instruction_done_in(state, iid):
+    """The cycle that said instruction `iid` was done, or None."""
+    try:
+        state.db.executescript(INSTR_SCHEMA)
+        r = state.db.execute("SELECT cycle_id FROM instruction_cycles WHERE instruction_id=?"
+                             " AND done=1 ORDER BY cycle_id LIMIT 1", (iid,)).fetchone()
+        return r["cycle_id"] if r else None
+    except Exception:
+        return None
 
 
 def set_instruction_cycles(state, iid, cycles):

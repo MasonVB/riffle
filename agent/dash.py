@@ -323,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
                 from agent.state import add_instruction
                 add_instruction(self.state, q,
                                 int((self.cfg.get("instructions") or {})
-                                    .get("default_cycles", 1)))
+                                    .get("default_cycles", 3)))
                 self.state.log("you sent an instruction to the next cycle: "
                                + q[:160])
             self.worker.submit(q, utcnow()[:10])
@@ -1639,7 +1639,8 @@ def _goals_routes(h):
                  "restrictions": policy.restrictions(s),
                  "instructions": [
                      {"id": r["id"], "ts": r["ts"], "text": r["text"],
-                      "left": r["cycles_left"], "total": r["cycles_total"]}
+                      "left": r["cycles_left"], "total": r["cycles_total"],
+                      "done_in": _state.instruction_done_in(s, r["id"])}
                      for r in _state.recent_instructions(s)],
                  "projects": projects})
         return True

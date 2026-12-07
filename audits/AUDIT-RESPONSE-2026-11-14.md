@@ -1605,3 +1605,46 @@ The change:
 - **`post reference 0 0 fig`** shows the general hint's new wording.
 
 No other output changed, apart from the deploy check counting one more SQL statement.
+
+## 52. Addendum, batch 46 (2026-12-07): an instruction lasts until it is done
+
+**Why.** A send-to-cycle instruction lasted one cycle by default, and a cycle takes one action. It was charged once the model answered, whatever became of the action. Anything that needed two steps lost the second:
+- "Clear draft:tripwire_post_v3 and draft:tripwire_post_v2" (06:21Z) got v2 cleared in cycle 5577, and v3 was forgotten.
+- A clear the gate wrongly refused (cycle 5561) took the instruction with it.
+- "Read the continuity note, then fix it", which the chat proposed, could never have been done.
+
+The operator asked for an instruction that lasts until it is done.
+
+**The change.**
+- **`agent/state.py`.**
+  - A table, `instruction_cycles`, in `INSTR_SCHEMA`, so the deploy check sees it: which cycles carried each instruction, and which one finished it.
+  - `spend_instructions(…, cycle_id)` records the cycle.
+  - `instruction_history()` gives what each earlier cycle did for it: the action, its payload and status, and for a refused step the reason riffle was told ("Cycle N · I did not send that: …").
+  - `finish_instructions()` ends one. `instruction_done_in()` says which cycle did.
+  - `add_instruction` defaults to three cycles.
+- **`proposal_schema.json`:** every one of the 31 branches gains an optional `"done": boolean`. It comes last, so rationale, action and payload still come first, in that order. The grammar grows from 31,922 to 37,607 characters with llama.cpp's Python converter (b8030); the deploy also asks the running composer.
+- **`agent/cycle.py`.**
+  - The instruction block shows, for each instruction, which of its cycles this is, and what the earlier ones did for it. It says to end the reply with `"done": true` when this action finishes everything he asked, to propose noop with done if it is already finished, and to leave done out while steps remain.
+  - A done claim is kept (`_DONE_CLAIM`) and settled in `main()`'s `finally`, once the action's outcome is known. It ends the instruction only if no action of that cycle was blocked, failed or rejected (or, with no action, it was a noop), and the outcome was neither a local failure nor one that did nothing (`desk-empty-slot`).
+  - A refused step therefore does not end it, and still counts against its cycles.
+- **`agent/dash.py`, `agent/pages.py`:** the settings page says "done in cycle N" for a finished instruction, and the send button and the note describe the new rule.
+- **`config.example.yaml`:** `instructions.default_cycles: 3`, with the rule described.
+  - **The operator's own `config.yaml` probably still says 1. He has to change it.**
+
+The output contract in the system prompt is unchanged. `done` is explained only in the instruction block, so the cached system prefix stays the same.
+
+**Not done, and limits.**
+- **A wrong done ends early.** riffle can say done after the first of two steps, and the instruction ends. The ceiling still bounds the other mistake: a forgotten done costs up to three operator cycles, at about forty minutes each.
+- **Instructions sent before this batch keep the counts they were given.**
+- **Plain chat messages still never reach a cycle.** That is unchanged, by design.
+
+**Tests.** 542. A new test, `instruction until done`, with five cases. Each runs whole cycles (`cycle.main --force`) on one store, with a stub composer:
+- **twostep:** a clear, then a clear with done after being shown the first. The instruction ends, and the third cycle is not an operator cycle.
+- **refused:** a step the gate refuses, with done. The instruction stays. The next cycle is shown the refusal, and its retry with done ends it.
+- **emptyslot:** a clear of a slot not on the desk, with done. It did nothing, so the instruction stays.
+- **noopdone:** noop with done ends it.
+- **ceiling:** never done. It ends after three cycles, not marked done.
+
+On batch 45 the same scripts run all three cycles of each instruction, never end on done, and show no history.
+
+No other output changed, apart from nine more SQL statements in the deploy check and the longer instruction block in the prompt test (about 460 characters, in operator cycles only).

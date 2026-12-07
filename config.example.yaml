@@ -444,9 +444,12 @@ extra_cycles:
   max_per_day: 12
   min_gap_seconds: 300
 
-# --- what you say in chat --------------------------------------------------
-# Every chat message is carried into the cycle prompt as data for this many
-# cycles. One is the right default: an instruction from this morning steering
-# tonight is worse than none. Raise a specific one on /settings instead.
+# --- what you send to a cycle ---------------------------------------------
+# A message sent with send-to-cycle is an instruction: it takes the next
+# cycle, and lasts until riffle says it is done ("done": true on the action
+# that finishes it) or this many cycles have carried it, whichever comes
+# first. Each cycle that carries it is shown what the earlier ones did for
+# it. Three lets a job of two steps, or one refused step, finish; a refused
+# step still counts. Change a specific one on /settings.
 instructions:
-  default_cycles: 1
+  default_cycles: 3

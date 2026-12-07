@@ -827,12 +827,53 @@ def _wait_for_lock(fh, seconds):
         signal.signal(signal.SIGALRM, old)
 
 
+_DONE_CLAIM = []      # [cycle id, instruction ids, action] when a proposal said "done"
+_NOT_DONE = ("blocked", "failed", "rejected", "error")
+# Outcomes that are not failures but did nothing: clearing a slot that is not
+# on the desk leaves the desk as asked, and finishes no job.
+_DID_NOTHING = frozenset({"desk-empty-slot"})
+
+
+def _settle_done(state, log=None):
+    """End the instructions a proposal said it finished, if the step went
+    through: every action of that cycle executed, accepted or queued (none
+    blocked, failed or rejected), or, with no action at all, a noop; and the
+    cycle's outcome neither a local failure nor one that did nothing. A done
+    claim on a refused step is dropped, and the instruction stays live."""
+    if not _DONE_CLAIM or state is None:
+        return None
+    cid, ids, action = _DONE_CLAIM
+    del _DONE_CLAIM[:]
+    try:
+        sts = [r["status"] for r in state.db.execute(
+            "SELECT status FROM actions WHERE cycle_id=?", (cid,))]
+        _oc = (state.db.execute("SELECT outcome FROM cycles WHERE id=?", (cid,)).fetchone()
+               or [None])[0]
+        ok = ((all((x or "") not in _NOT_DONE for x in sts) if sts else action == "noop")
+              and _oc not in _DID_NOTHING and _oc not in _LOCAL_FAIL)
+        if ok:
+            from agent.state import finish_instructions
+            finish_instructions(state, ids, cid)
+        msg = (f"cycle {cid} finished operator instruction(s) {ids}" if ok else
+               f"cycle {cid} said it finished operator instruction(s) {ids}, but its "
+               f"step did not go through ({', '.join(str(x) for x in sts) or 'no action'}); "
+               f"they stay live")
+        if log:
+            log(msg, drive="operator")
+        else:
+            state.log(msg)
+        return ok
+    except Exception:
+        return None
+
+
 def main():
     """One cycle; then the figures report (agent/figures.py) is brought up to
     date, whichever way the cycle ended."""
     try:
         return _main()
     finally:
+        _settle_done(_CURRENT.get("state"))
         if _RUN:
             figures.after_cycle(_RUN[0], _RUN[1], cortex.CALLS)
             keep_last_request(_RUN[1])
@@ -2621,10 +2662,43 @@ def _main():
         # One line of preamble, then the instructions. The preamble was 253
         # chars, so a trim to _fit's lower floor kept it and cut every
         # instruction; the block is protected now too (_NEVER_TRIM).
+        # UNTIL IT IS DONE (2026-12-07): each instruction is shown with the
+        # cycle this is of the ones it was given, and what the earlier cycles
+        # did for it, so a second step can follow a first and a refused step
+        # can be tried again without being repeated blind.
+        from agent.state import instruction_history as _ihist
+        _ilines = []
+        for r in _pending:
+            _total = int(r["cycles_total"] or 1)
+            _nth = _total - int(r["cycles_left"] or 0) + 1
+            _ilines.append(f"  - {r['text']}\n"
+                           f"    (cycle {_nth} of the {_total} he gave it)")
+            for h in _ihist(state, r["id"]):
+                try:
+                    _pj = json.loads(h["payload"] or "{}")
+                    if isinstance(_pj, dict) and "action" in _pj and "payload" in _pj:
+                        _pj = _pj["payload"]      # a gate refusal keeps the whole proposal
+                    _pl = json.dumps(_pj, ensure_ascii=False)[:160]
+                except Exception:
+                    _pl = str(h["payload"] or "")[:160]
+                _what = (f"{h['kind']} {_pl} \u2192 {h['status']}" if h["kind"]
+                         else f"no action \u2192 {h['outcome']}")
+                if h["status"] in ("blocked", "failed", "rejected") or h["outcome"] in _DID_NOTHING:
+                    _why = h["told"] or h["notes"] or ""
+                    if _why:
+                        _what += f": {' '.join(str(_why).split())[:200]}"
+                _ilines.append(f"    already done for it, cycle {h['cycle_id']}: {_what}")
         parts.insert(0,
-                     "YOUR OPERATOR ASKED FOR THIS (most recent last); do it "
-                     "this cycle, not a description of it:\n"
-                     + "\n".join("  - " + r["text"] for r in _pending))
+                     "YOUR OPERATOR ASKED FOR THIS (most recent last). You take one "
+                     "action a cycle, so take the next step now, not a description "
+                     "of it:\n" + "\n".join(_ilines) + "\n"
+                     "When the action you propose now finishes everything he asked, "
+                     "end your reply with \"done\": true, after the payload, and the "
+                     "instruction ends. If it is already finished, propose noop with "
+                     "\"done\": true and say so in its why. While steps remain, leave "
+                     "\"done\" out: the instruction comes back next cycle with what "
+                     "you did, until the cycles he gave it run out. A refused step "
+                     "does not finish it.")
         log("cycle carried " + str(len(_pending)) + " operator instruction(s)",
             drive=drive)
     # The project block is riffle's own; the thread it read last is not, so
@@ -2978,7 +3052,14 @@ def _main():
         # Third time this has been written. The previous two were reported
         # as done and are not in the tree — see the silent-revert note in
         # AUDIT-RESPONSE-2 §5.
-        spend_instructions(state, [r["id"] for r in _pending])
+        spend_instructions(state, [r["id"] for r in _pending], cycle_id=cid)
+        if isinstance(proposal, dict) and proposal.get("done") is True:
+            # Settled in main() once the action's outcome is known: a step
+            # the gate or a check refused did not finish anything.
+            _DONE_CLAIM[:] = [cid, [r["id"] for r in _pending],
+                              str(proposal.get("action") or "")]
+            log(f"the proposal says it finishes {len(_pending)} operator "
+                f"instruction(s); settled when the cycle ends", drive=drive)
 
     # --- gate -----------------------------------------------------------------
     try:

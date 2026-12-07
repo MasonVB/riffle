@@ -293,7 +293,7 @@ after a deploy your browser is serving a cached copy">__BUILD__</span>
   <div class=btnrow>
     <label id=autow title="follow new messages"><input type=checkbox id=autos checked> auto</label>
     <button id=send>send</button>
-    <button id=sendcyc title="carried into the next wake cycle as an instruction, in riffle's own section; one cycle by default, raise the count on the settings page">send to cycle</button>
+    <button id=sendcyc title="carried into the next wake cycle as an instruction, in riffle's own section; it lasts until riffle says it is done, up to three cycles by default (change the count on the settings page)">send to cycle</button>
   </div>
 </footer>
 <script>
@@ -1097,11 +1097,13 @@ as new ones come in.</div>
 <h2>instructions &mdash; what you told it</h2>
 <div class=note>What you send with <b>send to cycle</b> is carried into the
 next cycle as an instruction, in riffle's own (trusted) section of the
-prompt; an ordinary chat message is not. One cycle by default;
-raise the count for something you want it to keep working on. An instruction takes the next cycle: the drive becomes
-<b>operator</b> and the request is kept whole, never trimmed. It is spent
-once the model has <b>answered</b> &mdash; a refused proposal still spends it,
-a cycle that never reached the model does not.</div>
+prompt; an ordinary chat message is not. An instruction takes the next cycle: the drive becomes
+<b>operator</b> and the request is kept whole, never trimmed. It lasts until
+riffle says it is <b>done</b> (on the action that finishes it) or the count
+runs out, three cycles by default; each cycle that carries it is shown what the
+earlier ones did for it. A cycle counts once the model has <b>answered</b>
+&mdash; a refused step counts and does not finish it; a cycle that never
+reached the model does not count.</div>
 <div class=g id=instructions></div>
 
 <h2>how often it wakes</h2>
@@ -1267,6 +1269,7 @@ async function loadPolicy(){
         return '<div class=act><div class=n style="font-family:inherit;font-size:14px">' +
           esc(i.text) + '<small>' + esc(i.ts.slice(5,16).replace('T',' ')) +
           (i.left > 0 ? ' &middot; ' + i.left + ' of ' + i.total + ' cycles left'
+           : i.done_in ? ' &middot; done in cycle ' + i.done_in
                       : ' &middot; spent') + '</small></div>' +
           '<div class=ctl><input type=number min=0 max=20 value="' + i.left +
           '" style="width:66px" id="ic' + i.id + '">' +
