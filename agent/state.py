@@ -529,7 +529,7 @@ MAX_OPEN_QUESTIONS = 3
 
 def ask_operator(state, question, why="", cycle_id=None):
     """Pose a question. Returns (id, None) or (None, refusal)."""
-    question = " ".join((question or "").split())[:600]
+    question = " ".join((question or "").split())[:2000]      # drives.py
     if len(question) < 8:
         return None, "a question needs to be a question"
     state.db.executescript(ASK_SCHEMA)

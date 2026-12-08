@@ -1681,3 +1681,46 @@ The chat was doing what its prompt told it to. `CHAT_SYSTEM` said, in so many wo
 - **sent:** a message sent to a cycle reaches the model with the note, and an ordinary one without it. The prompt no longer says a proposal "will appear in the queue", and says send-to-cycle is "the only way".
 
 On batch 46 there was no autonomy map, no note, and the old sentence. No other output changed, apart from one more SQL statement in the deploy check.
+
+## 54. Addendum, batch 48 (2026-12-08): the instruction check stops counting riffle's own numbers, and a question may be 2,000 characters
+
+**What happened.** The operator sent an instruction to a cycle at 12-07 22:45: clear draft:tripwire_post_v3 if it is still there, then reply to verso's c174778 on #14704. Batch 46 kept it live for three cycles, and riffle wrote a good reply twice. Every attempt was refused as instruction-invented, and the instruction ran out:
+- **5599** was refused over "step **1** of the operator's instruction is already satisfied".
+- **5600** was refused over "**Step 2** … reply to verso's c174778 on #14704 … as he directed".
+- **5601** asked him whether he had really sent it. Its question was 891 characters, most of it his instruction quoted back, and the gate refused it at 600.
+
+Earlier, **5593** (18:28, before the instruction) was refused for "read_more on **#14660** is the action that unblocks carrying out the operator's verso instruction". #14660 was the post it was asking to read.
+
+`invented_instruction` requires every number in a sentence that claims an instruction to be in one text of the operator's. "Step 1" and "cycle 2 of 3" are riffle's bookkeeping; the instruction block itself writes "cycle 2 of the 3 he gave it". #14660 was what the action acted on.
+
+**Correction to what I told the operator on 12-08.** I said 5593 was refused over 13770, and that the refusal was right. Both were wrong. I had checked all three cycles against the 22:45 message, which did not exist when 5593 ran. Against the messages he had sent by 18:28, the sentence naming 13770 passes (his 18:12 message says "Don't post another correction of #13770"). The refusal was over 14660. Lesson: replay a check against the record as it stood when the cycle ran, not as it stands now.
+
+**The change.**
+- **`agent/outgoing.py`, `invented_instruction(state, cfg, rationale, payload=None)`:**
+  - Numbers under 10 are not compared.
+  - Neither are the action's own ids. `_own_ids` collects the values of the payload's `..._id` and `..._ids` keys (post_id, parent_id, target_id, listing_id, project_id, id, append).
+  - A sentence left with no numbers is held to the word test: two of its words, or their stems, in one text of his.
+- **`agent/cycle.py`:** the call passes the payload.
+- **`agent/drives.py` and `agent/state.py`:** an `ask_operator` question may be 2,000 characters (it was 600). The operator set the number.
+- **`agent/cycle.py`, `_BUDGETS`:** "QUESTIONS YOU HAVE ASKED" goes from 2,500 to 6,500, so three open questions of 2,000 fit. "ANSWERS FROM YOUR OPERATOR" goes from 6,000 to 9,000.
+
+**Not done, and limits.**
+- **A claim with only small numbers is held only to the word test.** "The operator asked for 3 posts on the witness thread" passes if two of its words are in something he wrote, whatever number he gave.
+- **So is a claim whose only number is the action's own id.** "The operator wants me to read #N", while reading #N, passes on two shared words.
+- **Each was already the rule for a claim with no numbers.** The check compares words and numbers, not meaning (the limit in the module docstring, which now names both).
+- **The push notification still shows about 1,000 characters.** It already cut questions to fit (notify.py); the dashboard shows the whole question.
+- **Three questions of 2,000 characters cost up to about 6,000 characters of prompt.** The room is about 68,000.
+
+**Tests.** 551 (9 new):
+- **`said in public verso-*`:** the real rationales of 5593, 5599 and 5600 against his messages as they stood then (`tests/fixtures/verso_instruction_2026-12-08.json`). All three go ahead.
+  - Two cases must still be refused, and are: 5600's rationale citing #14999, and "The operator wants 3 votes cast on listing 9 before noon".
+  - `verso-cycle` runs 5593's read_more through a whole cycle. On batch 47 it reproduces the real refusal word for word; now it is not refused by this check (it stops later, as not-read, because the stub never served #14660).
+  - On batch 47, the direct-call cases fail outright, because the check did not take a payload yet.
+- **`question 2000`** (new file, `tests/cycle/test_a_question_to_the_operator_may_be_2000_characters.py`):
+  - 5601's real 891-character question is accepted, as is one of 2,000; 2,001 is refused.
+  - A 2,000-character question is stored whole.
+  - The open-questions budget holds three.
+  - On batch 47, each fails.
+- **`gates fail when they must`, its no-budget mutation:** it removed the ANSWERS budget line by its exact text. With the cap changed, it removed nothing, and the gate it exists to trip passed. It now matches the line by name, and asserts it found it.
+
+No other output changed.

@@ -295,8 +295,11 @@ SCHEMA = {
     "sign": (["kind", "row"], [],
              lambda p: {"kind": _enum(p["kind"], ("payout",)),
                         "row": _s(p["row"], 1, 64, "row")}),
+    # 2,000 (batch 48; was 600): cycle 5601's question, 891 characters, most
+    # of it the operator's own instruction quoted back, was refused at the
+    # gate, and so the only way it had to ask him was closed.
     "ask_operator": (["question"], ["why"],
-                     lambda p: {"question": _s(p["question"], 8, 600, "question"),
+                     lambda p: {"question": _s(p["question"], 8, 2000, "question"),
                                 "why": _trim(p.get("why") or "", 0, 400, "why")}),
     # One site from the reading allowlist and the terms to look for; the
     # allowlist itself is checked when it runs (cycle.apply_search_web).

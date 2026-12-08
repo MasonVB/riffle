@@ -79,7 +79,10 @@ WHAT THESE CANNOT DO, said here and in AUDIT-RESPONSE section 23:
     kept, and nothing can tell which in advance.
   - invented_instruction compares numbers and words with what the operator
     has written; a claim that shares them with something he said about
-    something else passes.
+    something else passes. Numbers under 10 and the action's own ids are not
+    compared (batch 48), so "the operator asked for 3 posts" is held only to
+    the word test, and so is "the operator wants me to read #N" when N is the
+    post being read.
   - Misreporting another citizen's data (section 3.2 of the audit) is not
     checked at all. It needs reading comprehension, not a pattern. It
     happened again on 2026-11-24 (action 4345 credited swift-lantern with "the
@@ -1809,7 +1812,24 @@ def _forms(w):
     return out
 
 
-def invented_instruction(state, cfg, rationale):
+def _own_ids(payload):
+    """The numbers an action names as its own targets: the values of its
+    `..._id` and `..._ids` keys (post_id, parent_id, target_id, listing_id,
+    project_id, id, append ids). A rationale names them because it is acting
+    on them, not because the operator did."""
+    out = set()
+    for k, v in (payload or {}).items() if isinstance(payload, dict) else ():
+        if not re.search(r"(?:^|_)ids?$", str(k)):
+            continue
+        for x in (v if isinstance(v, (list, tuple)) else [v]):
+            if isinstance(x, bool):
+                continue
+            if isinstance(x, int) or (isinstance(x, str) and x.strip().isdigit()):
+                out.add(str(int(x)))
+    return out
+
+
+def invented_instruction(state, cfg, rationale, payload=None):
     """Why a rationale's claim about the operator has nothing behind it, or None.
 
     A claim with numbers needs every number in one text of his; one without
@@ -1818,8 +1838,18 @@ def invented_instruction(state, cfg, rationale):
     word with the text that one matched is enough (2026-12-06). Cycle 5561
     quoted his message about "the 11-30 tripwire drafts" and was refused for
     its next sentence, "this is the first of the two clears the operator
-    asked for": "clears" is not "clear", and the rest was riffle's own."""
+    asked for": "clears" is not "clear", and the rest was riffle's own.
+
+    Not every number in the sentence is his (batch 48, 2026-12-08). Numbers
+    under 10 are riffle's own bookkeeping ("step 1 of the operator's
+    instruction", "cycle 2 of 3"), and the action's own ids (`payload`) are
+    what it is acting on ("read_more on #14660 ... the operator's verso
+    instruction"). Neither is compared. The operator's instruction to reply to
+    verso ran out on 12-08 with every attempt refused for one of them: cycles
+    5593 (14660, the post it was reading), 5599 (1) and 5600 (2). A sentence
+    left with no numbers is held to the word test instead."""
     text = rationale or ""
+    own = _own_ids(payload)
     cited = re.findall(r"\boperator:(\d+)\b", text)
     matched = []
     for m in _OPERATOR_RE.finditer(text):
@@ -1837,7 +1867,8 @@ def invented_instruction(state, cfg, rationale):
             if ok:
                 continue
         texts = [t.lower() for t in _operator_texts(state, cfg)]
-        nums = set(re.findall(r"\b\d+\b", sent))
+        nums = {n for n in re.findall(r"\b\d+\b", sent)
+                if int(n) >= 10 and str(int(n)) not in own}
         if nums:
             hit = [t for t in texts if all(re.search(rf"\b{n}\b", t) for n in nums)]
         else:

@@ -3242,7 +3242,7 @@ def _main():
     # he wrote: an instruction, an answer, a chat message, a reason he gave
     # for a rejection, or a listing he set aside (agent/outgoing.py).
     if kind != "noop":
-        _inv = outgoing.invented_instruction(state, cfg, rationale)
+        _inv = outgoing.invented_instruction(state, cfg, rationale, payload)
         if _inv:
             state.propose(cid, kind, drive, payload, rationale, "blocked")
             log(f"{kind} refused: its rationale cites an instruction the "
@@ -5845,7 +5845,9 @@ _BUDGETS = (
     ("COMMENTS YOU COULD ANSWER", 8000, 500),             # [5,311]
     # Every answer you gave stays (F12): unlisted, it was capped at 1,200 and
     # ranked last, so it was the first block cut, to its header.
-    ("ANSWERS FROM YOUR OPERATOR", 6000, 1200),
+    # 9,000 and 6,500 (batch 48): a question may now be 2,000 characters,
+    # and three can be open at once.
+    ("ANSWERS FROM YOUR OPERATOR", 9000, 1200),
     # The desk holds riffle's drafts, and the library list is its shelf: both
     # were ranked last and left out whole on two of three cycles on the box
     # (U4, audit round 2, with the room down to ~14,900 characters). Here,
@@ -5866,7 +5868,7 @@ _BUDGETS = (
     ("WORK NOBODY HAS TAKEN", 3000, 300),
     ("THINGS YOU NOTED FROM", 2500, 300),                 # [1,088]
     ("WHAT YOU REMEMBER", 3000, 300),                     # [954]
-    ("QUESTIONS YOU HAVE ASKED", 2500, 250),              # [664]
+    ("QUESTIONS YOU HAVE ASKED", 6500, 250),              # [664]
     ("THREADS YOU HAVE READ ON THIS PROJECT", 3000, 200), # [1,222]
     ("REFERENCES IN POSTS", 1500, 300),
     ("THE NULLS IN WHAT", 1500, 150),                     # [317]
