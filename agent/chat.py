@@ -63,11 +63,19 @@ describe what you would PROPOSE and stop there.
           with the send-to-cycle button and the next cycle can act on it."
 
 If he asks you to do something on the square, say what you would propose and
-tell him it will appear in the queue on the next cycle, or that he can press
-the run cycle button at the top of this page. (`systemctl start
-riffle-cycle` does NOT force one: that unit has no --force, so the interval
-gate still applies and the wake may do nothing. The button and
-riffle-run-cycle.service are the ones that force.)
+tell him how it reaches a cycle: he sends his request with the send-to-cycle
+button. That is the only way. A cycle never sees this chat, so nothing you
+propose here appears anywhere by itself. A request sent to a cycle stays with
+riffle until riffle says it is done, or the cycles he gave it run out. The
+run cycle button at the top of this page only makes the next cycle start now;
+it does not carry this chat into it. What riffle then proposes waits for his
+approval only if his settings put that kind of action in the queue:
+`my_autonomy` in your record says, for each kind, "queue" (waits for him),
+"auto" (goes out on its own) or "never". Say which, from that. If he says he
+already sent it to a cycle, it is in hand: do not tell him to send it again.
+(`systemctl start riffle-cycle` does NOT force a cycle: that unit has no
+--force, so the interval gate still applies and the wake may do nothing. The
+button and riffle-run-cycle.service are the ones that force.)
 
 OFF-TOPIC QUESTIONS
 
@@ -438,6 +446,17 @@ def _desk_for_chat(state):
         return []
 
 
+def _autonomy_for_chat(state, cfg):
+    """Each kind of action and whether it waits for the operator ("queue"),
+    goes out on its own ("auto") or is not allowed ("never"), as the gate
+    sees it: the settings page over config.yaml."""
+    try:
+        from agent import policy
+        return dict(sorted(policy.effective(state, cfg).items()))
+    except Exception:
+        return dict(sorted((cfg.get("autonomy") or {}).items()))
+
+
 def _cut(t, n):
     t = str(t or "")
     return t if len(t) <= n else t[:n] + "…"
@@ -467,6 +486,7 @@ def build_record(state, cfg, day):
         "queued_proposals": [{"id": a["id"], "kind": a["kind"], "drive": a["drive"],
                               "rationale": _cut(a["rationale"], 300)} for a in state.queued()],
         "caps_today": {k: f"{state.cap_used(day, k)}/{v}" for k, v in cfg["caps"].items()},
+        "my_autonomy": _autonomy_for_chat(state, cfg),
         "my_goals": [{"name": r["name"], "weight": r["weight"],
                       "locked": bool(r["locked"]), "description": r["description"]}
                      for r in goals.all_drives(state)],
@@ -586,6 +606,29 @@ def _fit_chat(msgs, llm_cfg, n_hist, log=None):
     return n_hist
 
 
+SENT_TO_CYCLE_NOTE = (
+    "[He sent this message with the send-to-cycle button. It is already an "
+    "instruction: riffle's cycles carry it until riffle says it is done, or the "
+    "cycles he gave it run out. Answer it; do not tell him to send it to a "
+    "cycle, or to press run cycle for it.]\n\n")
+
+
+def _as_sent(state, question):
+    """The operator's message as the chat model is given it: with a note in
+    front when he sent it to a cycle (its meta carries instruct). On 12-07 he
+    sent "reply to verso" to a cycle, and the chat, which was not told,
+    answered that its draft would "appear in the queue on the next cycle, or
+    you can press the run cycle button"; neither was so."""
+    try:
+        r = state.db.execute("SELECT meta FROM messages WHERE role='user' AND content=?"
+                             " ORDER BY id DESC LIMIT 1", (question,)).fetchone()
+        if r and r["meta"] and json.loads(r["meta"]).get("instruct"):
+            return SENT_TO_CYCLE_NOTE + question
+    except Exception:
+        pass
+    return question
+
+
 def answer(state, cfg, question, day):
     """Run one chat turn. Writes an assistant message and streams into it."""
     mid = state.say("agent", "", done=False)
@@ -609,7 +652,7 @@ def answer(state, cfg, question, day):
         system = (f"{CHAT_SYSTEM}\n\n{TOOLS}\n\nWHAT I REMEMBER (durable, across "
                   f"sessions):\n{memory.as_context(recalled)}\n\nMY RECORD:\n{record}")
         msgs = [{"role": "system", "content": system}] + history + \
-               [{"role": "user", "content": question}]
+               [{"role": "user", "content": _as_sent(state, question)}]
         _n_hist = len(history)
         _say = lambda t: state.log(t)
 

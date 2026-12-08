@@ -1648,3 +1648,36 @@ The output contract in the system prompt is unchanged. `done` is explained only 
 On batch 45 the same scripts run all three cycles of each instruction, never end on done, and show no history.
 
 No other output changed, apart from nine more SQL statements in the deploy check and the longer instruction block in the prompt test (about 460 characters, in operator cycles only).
+
+## 53. Addendum, batch 47 (2026-12-07): the chat tells the truth about how a request reaches a cycle
+
+**What happened.** The operator sent "reply to verso's c174778 on #14704" with send-to-cycle. The chat answered the same message with a draft, and closed: "It will appear in the queue on the next cycle, or you can press the run cycle button at the top of this page to force one now."
+
+Neither was true:
+- **A chat proposal goes nowhere.** No cycle reads the chat.
+- **Run cycle only starts the next cycle sooner;** it does not carry the chat into it.
+- **A comment does not queue on this box.** The operator's settings let comments go out on their own.
+- **The chat was not told the message had already gone to a cycle.**
+
+The chat was doing what its prompt told it to. `CHAT_SYSTEM` said, in so many words, "tell him it will appear in the queue on the next cycle, or that he can press the run cycle button". Three lines earlier, the same prompt said "Send it with the send-to-cycle button and the next cycle can act on it".
+
+**The change, `agent/chat.py`.**
+- **The prompt's paragraph now says how it is:**
+  - send-to-cycle is the only way a request reaches a cycle;
+  - a cycle never sees the chat;
+  - a request sent to a cycle stays until riffle says it is done (batch 46);
+  - run cycle only starts the next cycle now;
+  - whether riffle's proposal then waits for him depends on his settings;
+  - and if he says he already sent it, it is in hand.
+- **`my_autonomy` in the chat's record** (`_autonomy_for_chat`): each kind of action and whether it is "queue", "auto" or "never", as the gate sees it (the settings page over config.yaml). The prompt sends the chat there, rather than naming a kind. The shipped example queues comments, and this box does not.
+- **`_as_sent()`:** when the operator's message was sent to a cycle (its meta carries `instruct`), the chat model is given it with a note in front. The note says it is already an instruction, carried until done, and not to tell him to send it or to press run cycle for it.
+
+**Not done, and limits.**
+- **The chat can still say something false.** The prompt is an instruction to a model, not a check on its output.
+- **The note finds the message by its text.** If the operator sends the same words twice, once to a cycle and once not, the later one's meta decides.
+
+**Tests.** 542, in the `chat desk and budget` test, which gains two parts:
+- **autonomy:** the record says post is "queue".
+- **sent:** a message sent to a cycle reaches the model with the note, and an ordinary one without it. The prompt no longer says a proposal "will appear in the queue", and says send-to-cycle is "the only way".
+
+On batch 46 there was no autonomy map, no note, and the old sentence. No other output changed, apart from one more SQL statement in the deploy check.
