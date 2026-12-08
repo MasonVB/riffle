@@ -6113,6 +6113,27 @@ def _fit_section(parts, budget, log=None, big_build=False, label="",
             f"\u2014 the model call is likely to be refused.", level="error")
     return parts
 
+def payout_limits_line(rows, ceiling):
+    """The payout limits as riffle's record states them, from payout.conf's
+    allowed_rows and max_amount_atomic; "" when neither is set.
+
+    `none` is the operator choosing no ceiling (bin/riffle-sign reads it so,
+    case aside). This said "at most none atomic units", and on 12-08 riffle
+    asked whether that meant it could not be paid for any listing at all
+    (batch 49)."""
+    rows, ceiling = (rows or "").strip(), (ceiling or "").strip()
+    if not (rows or ceiling):
+        return ""
+    if ceiling.lower() == "none":
+        amount = "no ceiling on the amount (your operator chose none; it is not zero)"
+    else:
+        amount = f"at most {ceiling or '(unset)'} atomic units"
+    return (f"\n    Your limits, which you cannot change: rows matching "
+            f"{rows or '(unset)'}; {amount}. A row outside those is refused "
+            f"before anything is signed, so check the listing against them "
+            f"before you try.")
+
+
 def situation(state, cfg, log=None):
     """What riffle actually has. Checked, not asserted.
 
@@ -6198,11 +6219,7 @@ def situation(state, cfg, log=None):
             f"warning about signing unknown bytes does not apply here — that "
             f"rule is WHY the signer fetches them instead of taking them from "
             f"you."
-            + (f"\n    Your limits, which you cannot change: rows matching "
-               f"{_rows or '(unset)'}, at most {_ceiling or '(unset)'} atomic "
-               f"units. A row outside those is refused before anything is "
-               f"signed, so check the listing against them before you try."
-               if (_rows or _ceiling) else ""))
+            + payout_limits_line(_rows, _ceiling))
     else:
         lack.append("a payout address (the config still has the placeholder)")
 

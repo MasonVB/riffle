@@ -1724,3 +1724,26 @@ Earlier, **5593** (18:28, before the instruction) was refused for "read_more on 
 - **`gates fail when they must`, its no-budget mutation:** it removed the ANSWERS budget line by its exact text. With the cap changed, it removed nothing, and the gate it exists to trip passed. It now matches the line by name, and asserts it found it.
 
 No other output changed.
+
+## 55. Addendum, batch 49 (2026-12-08): riffle's payout ceiling is stated so `none` cannot read as zero
+
+**What happened.** Riffle asked its operator: "My record of limits reads 'rows matching listing-*,listing-*-verifier, at most none atomic units' — is that zero intended for this period, i.e. I cannot be paid for any listing submission right now, or is it a display quirk?"
+
+The record copied payout.conf's `max_amount_atomic` word for word into "at most … atomic units". The operator set it to `none` on 10-29, and `bin/riffle-sign` reads `none` (case aside) as no ceiling. The record turned it into a sentence that says zero.
+
+**The change, `agent/cycle.py`.**
+- **`payout_limits_line(rows, ceiling)`** builds the line `situation()` used to build inline.
+- For `none`, it now says "no ceiling on the amount (your operator chose none; it is not zero)".
+- A number still reads "at most N atomic units".
+- With neither value set, there is still no line.
+
+**Not done, and limits.**
+- **The signer is unchanged.** The record now says what the signer already did.
+- **The test checks the signer's reading of `none` by its source text.** It reads the comparison in `bin/riffle-sign` rather than running the signer; the signer's own tests cover what it does.
+
+**Tests.** 552 (1 new), `payout ceiling wording`:
+- "none" and "None" say no ceiling; a number says at most that many; neither set shows no line.
+- The signer's source reads `none` as no ceiling.
+- On batch 48 it fails, because there was no helper.
+
+No other output changed.
