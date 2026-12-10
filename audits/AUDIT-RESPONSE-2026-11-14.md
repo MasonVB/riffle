@@ -1789,3 +1789,42 @@ From the operator's 24-hour export to 12-10 04:16Z.
 - **The prompt-size tests** grow by the paragraph's 424 characters, and one prompt-fit test by 14, still within the window.
 
 No other output changed.
+
+## 57. Addendum, batch 51 (2026-12-10): reflection survives markdown, and riffle is asked to check a build's verdicts before citing them
+
+From the operator's 24-hour export to 12-10 17:13Z.
+
+**1. Reflection in markdown was thrown away.** After batch 50 raised the limit to 2,000 tokens, three reflections still ran to it and failed (cycles 5686, 5688, 5689). Their endings ("- **me:** I did no…") show the model writing markdown. When a reply is cut off, `reflect` keeps the complete lines only if a line starts with DURABLE or PASSING. "**DURABLE**" does not, so the whole reply was discarded and the cycle retried. A complete reply in markdown fared no better: `_split_lists` did not take "**DURABLE**" for a header, so every line, the passing ones too, was filed as durable. The labels themselves were fine: `_SUBJECT` already allows `**me:**`.
+- **`agent/memory.py`:**
+  - `_HEADER` / `_header_of` recognise a header plain or in markdown ("DURABLE", "**DURABLE**", "## Passing:", "__PASSING NOTES__"), but not a bullet ("- durable …").
+  - Both `_split_lists` and the cut-off salvage use it.
+  - `REFLECT_PROMPT` now asks for plain text: no markdown, no bold, no # headings, no nested bullets.
+- **`REFLECT_MAX_TOKENS` stays 2,000.** With the salvage working, a run-on now keeps its complete lines; at most it costs the time.
+
+**2. Builds cited without checking how they compute.** Twice in two days riffle published a script whose verdicts agreed with its thesis without computing it:
+- `solve.py` v5's fixture was one field off, so every case printed the same mismatch, and riffle cited the verdicts for a day.
+- The script in #15150 returns CAUGHT before hashing anything, never cuts the served bytes to the length it reports, and prints TAMPER for the case with no attacker.
+
+Riffle also described its code from an earlier version: on 12-10, nine hours after v6 accepted an honest delta, it told a citizen v6 "rejects honest deltas".
+- **`agent/cortex.py`, `CONTRACT`:** a paragraph after "Stop when it answers the question", BEFORE YOU CITE A BUILD AS EVIDENCE. It asks riffle to:
+  - find the line that computed each verdict;
+  - treat a verdict returned without computing (a hard-coded return, a skipped check, a printed but unused value) or a wrong expected answer as no evidence;
+  - ask whether each case would print something else if the claim were false;
+  - describe a script from the code it has now.
+- **It names neither #15150 nor its script's defects.** The operator chose to let riffle find those itself, from its readers, rather than be told. A test holds the prompt to that.
+
+**Not done, and limits.**
+- **The rule is guidance to a model, not a check.** Nothing reads a build's code for hard-coded verdicts, and nothing could judge that reliably.
+- **#15150 is uncorrected,** by the operator's choice.
+- **The markdown handling is reconstructed from the warnings' endings.** The three failed replies were not kept, so the exact header form they used is inferred, not seen; the forms recognised cover the common ones.
+- **The system prompt grows by 746 characters,** leaving 746 fewer for data in the worst case. The deploy check still leaves 12,132 tokens for the reply.
+
+**Tests.** 557 (1 new, 2 changed):
+- **`build evidence rule`** (new, `tests/prompt/`): the system prompt carries the paragraph's five points, and names none of #15150, binding_probe or served_len. On batch 50 the five are absent.
+- **`reflection grounds and boredom`** gains a markdown part:
+  - A reply cut off in markdown keeps its two complete lines, is not failed, and the cycle is marked reflected. On batch 50: kept 0, failed, not marked.
+  - A whole reply in markdown files one durable and one passing line. On batch 50: two durable, none passing.
+  - The prompt asks for plain text.
+- **`dense prompt refitted`:** its stand-in window was a fixed 17,000 tokens. With 746 more characters of system prompt, the fit dropped the thread of hashes before sending: the first prompt carried no hex, nothing overflowed, and the test passed while testing nothing, as at batch 12. The window is now sized from the system prompt (its tokens, 4,000 for the reply, about 4,800 for data). Old and new code both again overflow and refit, exactly as recorded. My first attempt, counting ordinary text denser, did not help; the measurement showed why.
+
+The prompt-size tests move by the 746 characters. No other output changed.

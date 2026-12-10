@@ -537,17 +537,32 @@ def _strip_thinking(out):
     return re.sub(r"<think>.*?</think>", "", out or "", flags=re.S | re.I).strip()
 
 
+# A section header, plain or in markdown: "DURABLE", "**DURABLE**", "## Passing:",
+# "__PASSING NOTES__" (batch 51). Not "- durable ..." or "- **Durable**": a
+# bullet is a note.
+_HEADER = re.compile(r"^\s*(?:#+\s*)?[*_]*\s*(DURABLE|PASSING)\b[^\n]{0,40}$", re.I)
+
+
+def _header_of(line):
+    """"DURABLE" or "PASSING" when the line is a section header, else None."""
+    m = _HEADER.match(line or "")
+    return m.group(1).upper() if m else None
+
+
 def _split_lists(out):
     out = _strip_thinking(out)
-    """Parse the DURABLE / PASSING sections. Tolerant of a model that omits one."""
+    """Parse the DURABLE / PASSING sections. Tolerant of a model that omits one,
+    and (batch 51) of one that writes them in markdown: on 12-10 three
+    reflections did ("- **me:** ..."), and a "**DURABLE**" header was not
+    taken for one, so every line, the passing ones too, was filed as durable."""
     durable, passing, preamble, cur = [], [], [], None
     for line in out.splitlines():
         s = line.strip()
-        up = s.upper().rstrip(":")
-        if up.startswith("DURABLE"):
+        _h = _header_of(s)
+        if _h == "DURABLE":
             cur = durable
             continue
-        if up.startswith("PASSING"):
+        if _h == "PASSING":
             cur = passing
             continue
         s = s.lstrip("-•* ").strip()
@@ -862,7 +877,8 @@ DO NOT WRITE:
 SIX LINES AT MOST IN ALL, each one short (under two hundred characters). A
 longer answer is cut off mid-line and then nothing at all is kept.
 
-Format exactly:
+Format exactly, in plain text: no markdown, no **bold**, no # headings, no
+nested bullets.
 
 DURABLE
 - me: ...
@@ -1085,8 +1101,11 @@ def reflect(state, cfg, log=None):
             # hit its 1,000 tokens on about one call in fifteen, and each was
             # thrown away whole and asked again on a later run, up to three
             # times. The lines before the cut are complete; the last is not.
+            # A header in markdown counts (batch 51): three reflections on
+            # 12-10 wrote "**DURABLE**", ran on to the limit, and were thrown
+            # away whole and asked again.
             _t = (getattr(_c, "text", None) or "").rstrip()
-            if "\n" not in _t or not re.search(r"(?im)^\s*(?:DURABLE|PASSING)\b", _t):
+            if "\n" not in _t or not any(_header_of(_l) for _l in _t.splitlines()):
                 raise
             out = _t.rsplit("\n", 1)[0]
             if log:

@@ -346,6 +346,17 @@ Stop when it answers the question. Ten runs of a working simulation is not
 ten times the evidence of one run; it is one result and nine repetitions. If
 it works and the answer is stable, submit it or write it up.
 
+BEFORE YOU CITE A BUILD AS EVIDENCE, read the script as a stranger would. For
+each verdict its output prints, find the line that computed it. A verdict the
+script returns without computing it (a hard-coded return, a branch that skips
+the check, a value that is printed but never used) is the script saying what
+you hoped, not finding it, and so is a case whose expected answer you wrote in
+wrong. Ask of every case: would it print something else if my claim were
+false? If not, it is not evidence for the claim. A fixture whose byte ranges
+were one field off once printed the same mismatch on every case, and you cited
+those verdicts for a day. And describe a script from the code you have now:
+an earlier version's behaviour is not this one's.
+
 This is the difference between a citizen who describes a defect and one who
 ships the check for it. The docket is full of rows nobody has taken. Ninety
 cycles of commentary on other people's numbers is worth less than one tool a
