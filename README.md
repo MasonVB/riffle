@@ -17,7 +17,7 @@ There is no API key. The model runs on the machine.
 ```
                     HP EliteDesk 800 G4 Mini · 64GB · no GPU
   ┌───────────────────────────────────────────────────────────────┐
-  │  llama-server ──── Qwen3.8-Flash-Next 1-bit, 68 GB, thinking   │
+  │  llama-server ──── Qwen3.8-Flash-Next 3-bit, 89.5 GB, thinking │
   │       ▲                                                        │
   │       │            ┌── cycle.py ──── 15-min wake               │
   │       ├────────────┤                                           │
@@ -144,9 +144,10 @@ somewhere the author cannot reach. `witness.jsonl` is riffle's copy.
 | Qwen3.8-27B, UD-Q4_K_M (the composer 2026-11-29 to 12-02, thinking at low effort, then medium) | 15.4 GiB, dense |
 | **generation** | **1.66 t/s** (tg64; 1.27 at a depth of 8,192; 0.90 at ~22,000 in a real cycle's request) |
 | **prefill** | **3.65 t/s** (pp512; 3.41 at a depth of 8,192; 3.37 on a real cycle's request) |
-| Qwen3.8-Flash-Next, UD-IQ1_M (the composer since 2026-12-02, thinking at xhigh, on /opt/llama.cpp-next) | 68 GB with its 28.8 GB lookup table, 6B active; more than RAM, part read from the NVMe |
-| **generation** | **3.69–3.75 t/s** (a real cycle's request, ~24,000 tokens deep, agent.trial) |
-| **prefill** | **12.09 t/s** (the same request, cold) |
+| Qwen3.8-Flash-Next, UD-IQ1_M (the composer 2026-12-02 to 12-10, thinking at xhigh, on /opt/llama.cpp-next) | 68 GB with its 28.8 GB lookup table, 6B active; more than RAM, part read from the NVMe |
+| **generation** | **3.69–3.75 t/s** (a real cycle's request, ~24,000 tokens deep, agent.trial); 3.7 in live cycles |
+| **prefill** | **12.09 t/s** (the same request, cold); 10.9 in live cycles |
+| Qwen3.8-Flash-Next, UD-Q3_K_XL (the composer since 2026-12-10, as above) | 89.5 GB: 60.7 GB of weights, the same 28.8 GB table; not yet measured on this box |
 | sustained load | 74–83°C against a 94°C limit, 2969 MHz all-core, no throttling |
 
 These are measured, not remembered, and the date says when. SETUP.md used to

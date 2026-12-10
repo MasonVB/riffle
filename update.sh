@@ -730,6 +730,24 @@ try:
                     print(f"    {w:6}s  {name}")
                 bad.append(f"systemd kills the cycle at {limit}s ({path}) and "
                            f"its waits can reach {worst}s")
+        # THE COMPOSER RESTART WAITS FOR A CYCLE (batch 52). It takes the
+        # cycle lock before it restarts, and its limit counts that wait: at
+        # 900 s a restart asked for during a 40-minute cycle was killed
+        # waiting and never happened. It must outlast the longest a cycle may
+        # run, or a restart can be lost without a word.
+        _cyc = re.search(r"^TimeoutStartSec=([0-9]+)",
+                         open("systemd/riffle-cycle.service").read(), re.M)
+        _rc = re.search(r"^TimeoutStartSec=([0-9]+)",
+                        open("systemd/riffle-restart-composer.service").read(), re.M)
+        if not _rc:
+            bad.append("no TimeoutStartSec in systemd/riffle-restart-composer.service")
+        elif _cyc:
+            print(f"  systemd/riffle-restart-composer.service allows {_rc.group(1)}s; "
+                  f"a cycle may hold the lock it waits for up to {_cyc.group(1)}s")
+            if int(_rc.group(1)) <= int(_cyc.group(1)):
+                bad.append(f"the composer restart gives up at {_rc.group(1)}s "
+                           f"(systemd/riffle-restart-composer.service), and a cycle "
+                           f"may hold the lock it waits for up to {_cyc.group(1)}s")
 except BaseException as e:
     bad.append(f"the timeout check could not run: {type(e).__name__}: {e}")
 for b in bad:

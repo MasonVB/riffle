@@ -1828,3 +1828,32 @@ Riffle also described its code from an earlier version: on 12-10, nine hours aft
 - **`dense prompt refitted`:** its stand-in window was a fixed 17,000 tokens. With 746 more characters of system prompt, the fit dropped the thread of hashes before sending: the first prompt carried no hex, nothing overflowed, and the test passed while testing nothing, as at batch 12. The window is now sized from the system prompt (its tokens, 4,000 for the reply, about 4,800 for data). Old and new code both again overflow and refit, exactly as recorded. My first attempt, counting ordinary text denser, did not help; the measurement showed why.
 
 The prompt-size tests move by the 746 characters. No other output changed.
+
+## 58. Addendum, batch 52 (2026-12-10): the composer moves to Qwen3.8-Flash-Next at 3 bits, and a composer restart outwaits a cycle
+
+**The decision.** After eight days of the 1-bit model thinking and posting, the operator chose a higher quant. UD-Q3_K_XL was picked for the largest quality step that still leaves room: Unsloth's figures put it on the full model's top token 88.3% of the time, against 79.7% for UD-IQ1_M. Its files are 89.5 GB, in four pieces in `/opt/models/flash-next-q3/UD-Q3_K_XL`:
+- 10.9 MB of metadata;
+- the weights in two pieces, 49.7 GB and 10.9 GB (60.7 GB, against the 1-bit's 39.2);
+- the n-gram table, unchanged at 28.8 GB and 4 bits.
+
+**No trial was run, by choice.** The 1-bit trial (§39) existed to see whether a new model on a new build would think and keep to riffle's JSON form. This is the same model on the same build with more bits per weight, so only speed and memory are unknown, and the status report measures both every day. The way back is one line in the unit (the 1-bit files are kept) and two numbers in config.yaml.
+
+**The change.**
+- **`systemd/llama-composer.service`:** `--model` names the 3-bit quant's first piece. The header records the decision, the sizes, what is expected, and the way back.
+- **`config.example.yaml`:** composer `read_tok_s` 7 and `write_tok_s` 2.2 (were 10 and 3.0), for weights half as large again. A cold cycle-sized call is then allowed about 2.5 hours (9,037 s), inside `CALL_CAP`. **The box's config.yaml must be changed to match.**
+- **`systemd/riffle-restart-composer.service`:** `TimeoutStartSec` goes from 900 to 40,500. The unit takes the cycle lock before it restarts the composer, and its limit counts that wait. Cycles now run 35 to 96 minutes, so a restart asked for during one was killed after 15 minutes of waiting and never happened. 40,500 is the cycle unit's 39,600 plus 900 for the restart and the model's health check. Found while preparing this switch, which relies on that unit.
+- **`update.sh`, gate 6:** the restart's limit must exceed the cycle unit's, and the gate prints both.
+- **README:** the diagram and the model table name the 3-bit quant; the 1-bit's live speeds are added beside its trial's.
+
+**Not done, and limits.**
+- **Memory and speed are estimates until the status report measures them.** Expected: the composer near 30 GB at its peak (21.9 GB on the 1-bit), with about 50 GB still available; reading and writing a third or so slower; cycles near 50 minutes. If calls time out while writing, lower the two speeds further.
+- **The quality gain is Unsloth's measurement on their data, not riffle's.** Whether riffle's decisions improve shows only over days of cycles.
+- **The prompt cache and the thinking budget are kept as they were** (`--cache-ram 4096`, `--reasoning-budget 6000`). Untested on this quant.
+- **The 1-bit files (68 GB) stay on disk** for the way back. Delete them once the 3-bit has proved itself, if the space is wanted.
+
+**Tests.** 557, no new ones:
+- `gates fail when they must` gains `restart at 900`, which gate 6 now fails (batch 51: passed).
+- `gate PYWAIT` prints the restart's line. Its list entry now keeps four lines of output, not three: the new line had pushed the riffle-cycle line out of view.
+- `composer call limits` reads the new speeds: 9,037 s for the same call, was 6,513.
+
+While testing: a test that runs the real deploy reported the two units as "on disk differs from what is committed" until the scratch copy's changes were committed. The deploy installs units from `HEAD`, so that is its correct behaviour, not a difference.

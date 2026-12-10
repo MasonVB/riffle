@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp composer (Qwen3.8-Flash-Next 1-bit, thinks, writes)
+Description=llama.cpp composer (Qwen3.8-Flash-Next 3-bit, thinks, writes)
 After=network-online.target
 # After= only orders; without Wants= the target is never pulled in, so
 # the unit can start before the network is actually up.
@@ -10,6 +10,23 @@ User=riffle
 Group=riffle
 # -t 6 = one thread per physical core. The 8500T has no SMT, so 6 is the
 # ceiling and oversubscribing costs throughput.
+#
+# 3-BIT SINCE 2026-12-10 (UD-Q3_K_XL; the operator's decision, after eight
+# days of the 1-bit model thinking and posting). The same model on the same
+# build, with more bits per weight: Unsloth's figures put it on the full
+# model's top token 88.3% of the time, against the 1-bit's 79.7%. The
+# download is four pieces in /opt/models/flash-next-q3/UD-Q3_K_XL, 89.5 GB:
+# 10.9 MB of metadata (--model names it), the weights in two (49.7 GB and
+# 10.9 GB, 60.7 GB against the 1-bit's 39.2), and the n-gram table,
+# unchanged at 28.8 GB and 4 bits. No trial was run: the model, the build
+# and the thinking are as the 1-bit trial below found them, and only speed
+# and memory differ, which the status report measures every day. Expected
+# from the sizes: the composer's memory about 30 GB at its peak (21.9 GB on
+# the 1-bit), and reading and writing a third or so slower; config.yaml's
+# read_tok_s and write_tok_s are set down to 7 and 2.2 to match.
+# THE WAY BACK: the --model line below to
+#   /opt/models/flash-next/Qwen3.8-Flash-Next-UD-IQ1_M-00001-of-00003.gguf
+# (the 1-bit files are kept there) and read_tok_s/write_tok_s to 10 and 3.0.
 #
 # QWEN3.8-FLASH-NEXT, 1-BIT (UD-IQ1_M), THINKING AT XHIGH (2026-12-02; the
 # operator's decision). A mixture of experts, 125B with 6B active, plus a
@@ -170,7 +187,7 @@ Group=riffle
 # call the composer serves, chat and memory pass too. The way back: remove
 # the two --reasoning-budget lines.
 ExecStart=/opt/llama.cpp-next/build/bin/llama-server \
-  --model /opt/models/flash-next/Qwen3.8-Flash-Next-UD-IQ1_M-00001-of-00003.gguf \
+  --model /opt/models/flash-next-q3/UD-Q3_K_XL/Qwen3.8-Flash-Next-UD-Q3_K_XL-00001-of-00004.gguf \
   --host 127.0.0.1 --port 8080 \
   --ctx-size 49152 --threads 6 --threads-batch 6 \
   --batch-size 2048 --ubatch-size 512 \
@@ -186,7 +203,7 @@ Nice=0
 LimitMEMLOCK=infinity
 # Protected, not immune (Q2/L24, audit 2026-10-27): llama-triage is killed
 # first in a squeeze. No MemoryMax here: this service legitimately holds
-# most of the box in the model's page cache (Flash-Next's files are 68 GB),
+# most of the box in the model's page cache (Flash-Next's files are 89.5 GB),
 # and the kernel reclaims that cache itself. Killing it in a true emergency still beats a hung box.
 OOMScoreAdjust=-500
 

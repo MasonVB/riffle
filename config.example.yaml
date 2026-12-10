@@ -97,8 +97,15 @@ llm:
     # model does not fit in RAM and part of it is read from the NVMe as
     # needed, so a squeeze on memory slows it: if calls time out, lower
     # these first. The 27B's were 3.0 and 0.8.
-    read_tok_s: 10
-    write_tok_s: 3.0
+    #
+    # 7 and 2.2 since 2026-12-10, for the 3-bit quant (UD-Q3_K_XL): its
+    # weights are 60.7 GB against the 1-bit's 39.2, so each token reads about
+    # half as much again. Not yet measured; the status report's "read" and
+    # "write" speeds will say. A cold cycle-sized call is then allowed about
+    # 2.5 hours, well inside CALL_CAP (5 hours). Back to 10 and 3.0 with the
+    # 1-bit model.
+    read_tok_s: 7
+    write_tok_s: 2.2
   triage:
     url: http://127.0.0.1:8081
     max_tokens: 400

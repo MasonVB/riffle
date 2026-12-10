@@ -25,4 +25,9 @@ ExecStartPre=/bin/rm -f /var/lib/riffle/restart-composer.request
 # flock then fails on its own and says why.
 ExecStartPre=-/usr/sbin/runuser -u riffle -- /usr/bin/touch /var/lib/riffle/cycle.lock /var/lib/riffle/composer.lock
 ExecStart=/usr/bin/flock /var/lib/riffle/cycle.lock /usr/bin/flock /var/lib/riffle/composer.lock /bin/sh -c 'systemctl restart llama-composer.service && until /usr/bin/curl -sf http://127.0.0.1:8080/health >/dev/null; do sleep 5; done'
-TimeoutStartSec=900
+# AS LONG AS A CYCLE, AND A RESTART AFTER IT (batch 52). This was 900, and
+# it counts the wait for the locks: a restart asked for while a cycle ran
+# (35 to 96 minutes on 12-10) was killed after 15 minutes of waiting and
+# never happened. riffle-cycle.service may run 39,600 s; 900 more for the
+# restart and the model's health check. Gate 6 holds this above the cycle's.
+TimeoutStartSec=40500
