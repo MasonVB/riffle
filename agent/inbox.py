@@ -379,7 +379,11 @@ def pick(state, n_live=5, n_backlog=2):
 
     Five new and two older, with bodies cut to 300 chars, titles to 80 and
     authors to 40 in for_prompt: at most 4,802 chars, measured with both
-    headers and every field at its cap. It was ten and three at 500, ~9,000 chars, which
+    headers and every field at its cap. Since batch 50 the first FULL_N
+    new messages addressed to riffle are shown up to FULL_CHARS instead of
+    300 (the older, backlog block is not), which raises that bound to about
+    12,600: 12,558 as tests/inbox/test_messages_addressed_to_riffle_are_
+    shown_whole.py measures it. It was ten and three at 500, ~9,000 chars, which
     _fit cut by ~7,800 every cycle on the box (2026-10-24), leaving riffle a
     message or two of the inbox it was meant to work through. The two INBOX
     blocks are protected from _fit now (_NEVER_TRIM), which is only safe
@@ -401,12 +405,30 @@ def mark_shown(state, items):
     state.db.commit()
 
 
-def for_prompt(items, body_chars=300):
-    """Item dicts trimmed and labelled for the prompt."""
+# Messages addressed to riffle (a reply, a comment on its post, a mention)
+# shown whole, up to FULL_CHARS, for the first FULL_N of them (batch 50).
+# At 300 characters each, riffle answered comments of 1,000 to 2,700 from
+# their first lines, and opened six replies on 12-09 by telling the author
+# "your comment reaches me truncated": the cut was its own prompt's. The
+# prompt had room: about 47,000 of 82,000 characters used.
+FULL_N = 3
+FULL_CHARS = 3000
+
+
+def for_prompt(items, body_chars=300, full_n=FULL_N, full_chars=FULL_CHARS):
+    """Item dicts trimmed and labelled for the prompt. The first `full_n`
+    items addressed to riffle get `full_chars` of body; the rest
+    `body_chars`."""
     import time
     out = []
+    _full = 0
     for d in items:
         body = d.get("body") or ""
+        _cap = body_chars
+        if _full < full_n and (d.get("_direct") or any(
+                b in DIRECT for b in (d.get("bucket") or []))):
+            _cap = max(body_chars, full_chars)
+            _full += 1
         # Title and author capped too: the inbox blocks are protected from
         # _fit, so their worst case has to be bounded, and a 300-char title
         # on every line was most of it.
@@ -414,12 +436,12 @@ def for_prompt(items, body_chars=300):
              "parent_id": d.get("parent_id"),
              "post_title": (d.get("post_title") or "")[:80],
              "author": (d.get("author") or "")[:40], "bucket": d.get("bucket"),
-             "body": body[:body_chars]}
+             "body": body[:_cap]}
         if d.get("comment_id") is None and d.get("mention_id") is not None:
             o["mention_id"] = d["mention_id"]
         # The registry's names (audit F32): body_full_chars is not one, and
         # riffle once cited it to a citizen as an API field.
-        if len(body) > body_chars:
+        if len(body) > _cap:
             o["body_truncated"] = True
             o["body_length"] = d.get("body_length") or len(body)
         ms = d.get("created_ms")

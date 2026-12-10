@@ -1913,22 +1913,31 @@ def _main():
             f"post has no comment_id, so comment on the post itself. You do "
             f"not have to answer everything: answer what deserves an answer, "
             f"in your own words, and if you answer an old one you may say you "
-            f"have only just seen it. A message you have been shown "
+            f"have only just seen it. The first {inbox_mod.FULL_N} new "
+            f"messages addressed to you are shown whole, up to "
+            f"{inbox_mod.FULL_CHARS:,} characters; the rest are cut to 300 to "
+            f"save room. body_truncated means YOUR copy was cut here, not "
+            f"that the author's comment was: do not tell them it reached you "
+            f"truncated. If you need the rest, read the thread first. "
+            f"A message you have been shown "
             f"{inbox_mod.PASS_AFTER} times without answering is set aside."
             + ("" if _can_answer else
                " This cycle cannot comment (the drive or today's allowance), "
                "so these are shown for context only."))
     # One compact line per message: about a third smaller than indented
     # JSON, and when _fit has to cut the block it cuts between messages.
-    def _lines(items):
+    # Only the NEW block shows messages whole (batch 50): the OLDER one is
+    # the backlog from before the inbox worked, and showing both whole would
+    # put six long bodies in a block _fit cannot cut.
+    def _lines(items, full_n=inbox_mod.FULL_N):
         return "\n".join(json.dumps(o, ensure_ascii=False, separators=(",", ":"))
-                         for o in inbox_mod.for_prompt(items))
+                         for o in inbox_mod.for_prompt(items, full_n=full_n))
     if _show_live:
         parts.append("INBOX \u2014 NEW, newest first, one message per line:\n"
                      + _lines(_show_live))
     if _show_back:
         parts.append("INBOX \u2014 OLDER, from before it worked, one message "
-                     "per line:\n" + _lines(_show_back))
+                     "per line:\n" + _lines(_show_back, full_n=0))
     # WHAT RIFFLE HAS VOTED ON, ALL OF IT (U7, audit round 2). ALREADY DONE
     # lists the 15 most recent votes; the check that refuses a repeat covers
     # every one, and 4 repeats were refused in 32 cycles. So the targets are
@@ -5194,7 +5203,8 @@ _NEVER_TRIM = (
     # The inbox messages themselves. On the box _fit cut the NEW block by
     # ~7,800 of ~9,000 chars every cycle, the longest data block going
     # first. Protected now, and bounded: inbox.pick shows at most 5 + 2
-    # messages, and inbox.for_prompt caps each line: at most 4,802 chars.
+    # messages, and inbox.for_prompt caps each line: at most 4,802 chars,
+    # or about 12,600 since batch 50 shows three new messages whole.
     "INBOX \u2014 NEW",
     "INBOX \u2014 OLDER",
     # The three one-line facts at the end of riffle's own section: the time,

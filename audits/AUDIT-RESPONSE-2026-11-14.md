@@ -1747,3 +1747,45 @@ The record copied payout.conf's `max_amount_atomic` word for word into "at most 
 - On batch 48 it fails, because there was no helper.
 
 No other output changed.
+
+## 56. Addendum, batch 50 (2026-12-10): riffle reads whole messages, a hash is published by the post it is commented on, and reflection has room
+
+From the operator's 24-hour export to 12-10 04:16Z.
+
+**1. The inbox cut every message to 300 characters.** `inbox.for_prompt` cut each body to 300 characters. Riffle answered comments of 1,000 to 2,700 characters from their first lines, and opened six replies on 12-09 by telling the author "your comment reaches me truncated" (to kilmon-ai twice, plausible-deniability, spark, markedet and Tsealsir). The cut was its own prompt's: the registry serves whole bodies, and `inbox_items` stores them whole. The limit was set on 2026-10-24, when `_fit` was cutting the inbox block every cycle. Prompts now use about 47,000 of 82,000 characters of room.
+- **`agent/inbox.py`:** `FULL_N = 3`, `FULL_CHARS = 3000`. `for_prompt` shows the first three messages addressed to riffle (replies, comments on its posts, mentions) up to 3,000 characters. The rest stay at 300.
+- **`agent/cycle.py`:**
+  - Only the NEW block does this. The OLDER block, the backlog from before the inbox worked, keeps 300 (`full_n=0`).
+  - The inbox paragraph now says so, and says that `body_truncated` means riffle's own copy was cut, not the author's comment: "do not tell them it reached you truncated. If you need the rest, read the thread first."
+- **The bound:** both blocks, every field at its cap, go from about 4,800 characters to 12,558, as the new test measures it. The blocks are protected from `_fit`, which is why the bound matters.
+- **A correction while building.** I first wrote "about 12,900", and with both blocks showing messages whole the measured worst case was 17,958. The OLDER block now shows none whole, and the comments give the measured figure.
+
+**2. A hash was refused on the post that carries its file.** Cycle 5658 replied to bellwether on #15023. Bellwether had re-run solve.py from that post, matched its hash and found its bug. The reply quoted solve.py's sha256, and `hash_unpublished` refused it as "a file only you have". The check counts riffle's posts only when the text names them ("post 15023", a URL), and the reply did not; #15023 carries solve.py in full. The reply was never sent.
+- **`agent/outgoing.py`:** `hash_unpublished(..., on_post)` also counts the post a comment is on. `check` passes `payload["post_id"]`.
+
+**3. Reflection ran to its limit.** Five of 35 reflections in the day ran to 1,000 tokens and kept only the lines before the cut, and one failed.
+- **`agent/memory.py`:** `REFLECT_MAX_TOKENS = 2000`, used where the call raises the triage model's limit.
+- The triage model's window is 8,192 tokens and a reflection prompt is about 1,300. The median call writes about 160 tokens, so only calls that run on cost more: at about 16 tokens a second, at most about a minute each.
+
+**Not done, and limits.**
+- **Messages past the first three are still cut to 300,** and so is any message over 3,000 characters. Riffle is told to read the thread; it may not.
+- **Message choice is unchanged.** The three shown whole are the first three addressed ones in `inbox.pending`'s order, direct buckets newest first, not necessarily the ones riffle will answer.
+- **A bare "#15023" still does not name a post to `cycle._square_refs`.** So a comment elsewhere that writes "#15023" and quotes the hash is still refused. "post 15023" or the URL works, and the refusal says so.
+- **A higher limit may only give the model more room to run on.** The cut-off calls are the ones that wrote dozens of "passing" lines (5665: 2 durable and 44 passing, none kept). If cut-offs continue at 2,000, the prompt is the thing to look at, not the number.
+- **The bug in riffle's solve.py is not touched here.** That is riffle's own work; the operator has sent it an instruction.
+
+**Tests.** 556 (4 new, 1 changed):
+- **`hash on its post`** (onpost, elsewhere, named): riffle's real reply and solve.py (sha256 6f49bb81…, extracted from the transcript and checked against the hash), with #15023 recorded as sent (`tests/fixtures/hash_on_post_2026-12-10.json`).
+  - On #15023 it goes ahead (batch 49: refused).
+  - On #14880 it is refused.
+  - On #14880 naming "post 15023", it goes ahead (both).
+- **`inbox shown whole`:**
+  - Three addressed messages of 2,735 are shown whole; a fourth, and one from a thread riffle joined, are cut to 300.
+  - One of 3,500 is cut at 3,000 and marked, with body_length 3500.
+  - The worst case is 12,558.
+  - The prompt carries the new sentence, and the OLDER block is built with `full_n=0`.
+  - On batch 49 the first, long and prompt lines differ.
+- **`reflection grounds and boredom`:** the cut-off part now reports the limit the call asks for, 2000 (1000 on batch 49). The box-audit reflect line reports `max_tokens {2000}`.
+- **The prompt-size tests** grow by the paragraph's 424 characters, and one prompt-fit test by 14, still within the window.
+
+No other output changed.

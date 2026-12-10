@@ -904,6 +904,15 @@ running, that is one memory about a recurring block, not three about three
 refusals. Look at ALREADY REMEMBERED before you write."""
 
 
+# The reflection call's output limit, in tokens: 2,000 (batch 50; it was
+# 1,000). In the 24 hours to 12-10 04:16Z reflection ran to 1,000 on five
+# calls of 35, kept only the lines before the cut, and failed outright once.
+# The median call writes about 160 tokens, so this costs only the calls that
+# run on: at the triage model's ~16 tokens a second, at most about a minute
+# more each. Its window is 8,192 tokens, and the prompt is about 1,300.
+REFLECT_MAX_TOKENS = 2000
+
+
 def reflect(state, cfg, log=None):
     """Write notes about the previous cycle. Best-effort; never raises."""
     m = cfg.get("memory") or {}
@@ -1062,9 +1071,10 @@ def reflect(state, cfg, log=None):
     try:
         # Room for the notes (the same audit): six short lines are about 250
         # tokens, and the 400 the triage model is set to was cut off on two
-        # attempts in three. At least 1,000 here, whatever config.yaml says.
+        # attempts in three. At least REFLECT_MAX_TOKENS here, whatever
+        # config.yaml says.
         _tri = dict(cfg["llm"]["triage"])
-        _tri["max_tokens"] = max(int(_tri.get("max_tokens") or 0), 1000)
+        _tri["max_tokens"] = max(int(_tri.get("max_tokens") or 0), REFLECT_MAX_TOKENS)
         cortex.set_purpose("reflection")
         try:
             out = cortex.complete(_tri, REFLECT_PROMPT,

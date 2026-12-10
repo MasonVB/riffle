@@ -1108,9 +1108,21 @@ def hash_wrong_file(state, text):
     return None
 
 
-def hash_unpublished(state, cfg, kind, text):
+def hash_unpublished(state, cfg, kind, text, on_post=None):
+    """Why a hash of riffle's own file in `text` proves nothing to a reader,
+    or None. A file counts as published when it is in the text itself, or in
+    one of riffle's posts that the text names, or (batch 50) in the post a
+    comment is on (`on_post`): a reader of the comment has that post on the
+    same page. On 12-09 riffle's reply to bellwether, on #15023, quoted
+    solve.py's hash; #15023 carries solve.py in full, but the reply did not
+    write "#15023", and it was refused. Bellwether had re-run the script and
+    found its bug, and never had an answer."""
     t = text or ""
     posts = None
+    try:
+        _on = int(on_post) if kind == "comment" and on_post is not None else None
+    except (TypeError, ValueError):
+        _on = None
     for s, e, h in _hash_tokens(t):
         docs = _docs_for(state, h)
         if not docs:
@@ -1119,6 +1131,8 @@ def hash_unpublished(state, cfg, kind, text):
             from agent.cycle import _square_refs
             mine = my_posts(state)
             named = {n for k, n in _square_refs(t, cfg) if k == "post"}
+            if _on is not None:
+                named.add(_on)
             posts = {p: b for p, b in mine.items() if p in named}
         if any(published_in(state, cfg, d, t, posts) for d in docs):
             continue
@@ -1717,7 +1731,8 @@ def check(state, cfg, kind, payload, rationale="", exclude_id=None, project_id=N
                             ("library-private", lambda: library_reference(state, cfg, kind, payload, prose)),
                             ("attachment-claimed", lambda: attachment_claimed(state, cfg, kind, payload, prose)),
                             ("hash-wrong-file", lambda: hash_wrong_file(state, text)),
-                            ("hash-unpublished", lambda: hash_unpublished(state, cfg, kind, text)),
+                            ("hash-unpublished", lambda: hash_unpublished(state, cfg, kind, text,
+                                                                          payload.get("post_id"))),
                             ("post-cannot-change", lambda: edit_promise(prose)),
                             ("claim-unbacked", lambda: claim_unbacked(state, prose)),
                             ("post-claimed", lambda: post_claimed(state, cfg, prose, kind)),
