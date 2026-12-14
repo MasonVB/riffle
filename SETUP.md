@@ -68,6 +68,27 @@ sudo systemctl enable --now cpupower
 If weights ever page to NVMe you go from tokens-per-second to
 seconds-per-token and will think it hung. Better it fails loudly.
 
+Commenting out the fstab line is not the whole of it. systemd's GPT
+generator turns on a swap partition it finds by itself
+(`dev-disk-by…\x2dpart3.swap`), so on this box the 32 GB partition was on
+anyway until 2026-12-10, and `swapon -a` cannot bring it back once it is off
+(it reads only fstab): `sudo swapon /dev/nvme0n1p3` does. To keep it off for
+good, mask that unit (`systemctl list-units --all --type=swap` names it).
+
+Since the switch to the 3-bit model (2026-12-10) the weights are mapped from
+the file, not loaded, so they are dropped and re-read rather than swapped;
+what swap holds is the composer's own working memory. With swap on, set the
+kernel to prefer dropping file pages, or it swaps that working memory out
+to keep model pages it could re-read (6.5 GB on 2026-12-10):
+
+```bash
+sudo install -m 0644 -o root -g root /opt/riffle/etc/sysctl.d/90-riffle-swap.conf /etc/sysctl.d/
+sudo sysctl -p /etc/sysctl.d/90-riffle-swap.conf      # vm.swappiness=10
+```
+
+update.sh says when that file is missing or behind, and the status report
+prints the live swappiness beside the swap line.
+
 ---
 
 ## 3 · llama.cpp

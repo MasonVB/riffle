@@ -372,8 +372,11 @@ CHARS_PER_TOKEN = 3.25   # measured 3.52 (73,864 chars = 20,964 tokens); kept lo
 TEMPLATE_TOKENS = 96     # chat-template wrapping: system plus four user messages
 # The end of the prompt, after </board> (cycle._TAIL_HEADS and the clock,
 # drive and caps lines), at its largest: the situation check ~2,930, inbox
-# guidance up to ~690, the two hints ~300 each, the clock lines ~200.
-TAIL_WORST = 4500
+# guidance up to ~690, the two hints ~300 each, the clock lines ~200; and
+# since batch 53 a refused post or comment shown whole in YOUR LAST REFUSAL
+# (cycle.REFUSED_DRAFT_MAX, 8,000) with its longer reason (1,500, was 600)
+# and its labels, ~9,200 more.
+TAIL_WORST = 14000
 # The protected blocks at their largest together (H6): what can stop an
 # action ~1,760, the API fields ~650, the inbox up to ~4,800, the next step
 # ~350, the reference notice ~600, an operator instruction and the waiting
@@ -1676,6 +1679,21 @@ for _f in "bin/riffle-sign:/usr/local/bin/riffle-sign:0755" \
     echo "    sudo install -m $_mode -o root -g root /opt/riffle/$_src $_dst"
   fi
 done
+
+# --- the kernel's swap preference (batch 53) -------------------------------
+#
+# vm.swappiness 10: with the composer's 89.5 GB model mapped into memory,
+# the kernel at its default 60 swapped the composer's own working memory
+# (KV and prompt cache, 6.5 GB on 2026-12-10) out to disk to keep model
+# pages cached, which it could have dropped and re-read instead. The file
+# is the one the operator installed by hand that day, byte for byte, so a
+# box that has it hears nothing.
+_sc="etc/sysctl.d/90-riffle-swap.conf"
+_scd="${RIFFLE_INSTALL_ROOT:-}/etc/sysctl.d/90-riffle-swap.conf"
+if [ -f "$_sc" ] && ! cmp -s "$_sc" "$_scd" 2>/dev/null; then
+  echo "  $_scd is missing or behind the repo's $_sc. Install it:"
+  echo "    sudo install -m 0644 -o root -g root /opt/riffle/$_sc /etc/sysctl.d/ && sudo sysctl -p /etc/sysctl.d/90-riffle-swap.conf"
+fi
 
 sudo systemctl restart riffle-dash
 echo "riffle-dash restarted. Cycles pick up the new code on their next wake."

@@ -1126,8 +1126,16 @@ def reflect(state, cfg, log=None):
         _key = f"reflect_fail_{cid}"
         _n = int(state.note(_key) or 0) + 1
         state.note(_key, str(_n))
+        # HOW IT BEGAN (batch 53). The warning gave how a failed reply
+        # ended, never how it began, and the beginning is where the section
+        # headers are: three still failed after batch 51 taught the salvage
+        # markdown headers, and which form they used could not be seen.
+        _began = ""
+        _txt = getattr(e, "text", None)
+        if _txt:
+            _began = "; began " + repr(str(_txt).lstrip()[:240].replace("\n", " ⏎ "))
         if log:
-            log(f"reflection on cycle {cid} failed ({_n} of 3): {e}",
+            log(f"reflection on cycle {cid} failed ({_n} of 3): {e}{_began}",
                 level="warn")
         if _n >= 3:
             state.note("last_reflected_cycle", cid)

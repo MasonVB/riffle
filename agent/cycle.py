@@ -2194,15 +2194,49 @@ def _main():
                 _same += 1
             else:
                 break
+        # THE REFUSED TEXT ITSELF (batch 53). A refused post or comment
+        # was not in the next cycle's prompt, so every retry was written
+        # again from nothing: on 12-14 riffle said so ("its body is not in
+        # my context, so I cannot re-propose it") and wrote five versions
+        # of one post, each refused for length, each longer. Its own words,
+        # with any board tag neutralised (F14), and the files it asked for.
+        _draft = ""
+        try:
+            _ra = state.db.execute(
+                "SELECT kind, payload FROM actions WHERE cycle_id = ? AND status = 'blocked'"
+                " AND kind IN ('post', 'comment') ORDER BY id DESC LIMIT 1",
+                (_rf["id"],)).fetchone()
+            if _ra:
+                _rp = json.loads(_ra["payload"] or "{}")
+                _rb = str(_rp.get("body") or "")
+                _ri = _rb.find(outgoing.APPENDIX_MARK)
+                if _ri >= 0:
+                    _rb = _rb[:_ri].rstrip()
+                _rb = _detag(_rb)[:REFUSED_DRAFT_MAX]
+                _where = (f"on post {_rp.get('post_id')}"
+                          + (f", replying to c{_rp.get('parent_id')}" if _rp.get("parent_id") else "")
+                          if _ra["kind"] == "comment" else "")
+                _draft = (
+                    f"\nYOUR REFUSED {_ra['kind'].upper()}, as you wrote it"
+                    + (f" {_where}" if _where else "") + ". Edit this rather than "
+                    "writing it again from nothing:"
+                    + (f"\n  title: {_detag(str(_rp.get('title') or ''))[:200]}"
+                       if _ra["kind"] == "post" else "")
+                    + (f"\n  append: {list(_rp.get('append') or [])}"
+                       if _rp.get("append") else "")
+                    + f"\n  body ({outgoing._u16(_rb):,} characters):\n{_rb}")
+        except Exception:
+            _draft = ""
         parts.append(
             f"YOUR LAST REFUSAL, cycle {_rf['id']} "
             f"({'the last cycle' if _rf_ago == 0 else '%d cycle(s) before that' % _rf_ago}): "
             f"{_rf['outcome']}. What the check said: "
-            + (_said[:600] or "(no explanation was recorded)")
+            + (_said[:1500] or "(no explanation was recorded)")
             + (f"\nTHE SAME THING HAS NOW BEEN REFUSED {_same} TIMES IN A ROW for the "
                f"same reason. Proposing it again unchanged will be refused again: "
                f"change what the check names, or do something else."
-               if _same >= 2 else ""))
+               if _same >= 2 else "")
+            + _draft)
     # WHAT YOUR OPERATOR TURNED DOWN (audit F9). A rejection went to the
     # operator's chat and nowhere else: nothing in the cycle read the status,
     # so the next cycle saw a ready project with nothing waiting and proposed
@@ -5770,6 +5804,10 @@ def _cycles_since_note(state, key):
 
 # The end of the prompt, after </board>, in this order: what changes every
 # cycle (M5). The clock, drive and caps lines (_volatile) follow them.
+# A refused post's or comment's own text, shown in YOUR LAST REFUSAL (batch
+# 53): at most a whole body, which the square caps at 8,000.
+REFUSED_DRAFT_MAX = 8000
+
 _TAIL_HEADS = (
     "YOUR LAST REFUSAL",
     "YOUR OPERATOR TURNED THESE DOWN",

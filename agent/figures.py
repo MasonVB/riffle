@@ -287,7 +287,8 @@ def report(state, cfg):
         from agent import telemetry
         m, c = telemetry.memory(), telemetry.cpu()
         say(f"  memory: total {_n(m.get('MemTotal'))} MiB, available {_n(m.get('MemAvailable'))} MiB, "
-            f"swap used {_n((m.get('SwapTotal') or 0) - (m.get('SwapFree') or 0))} MiB of {_n(m.get('SwapTotal'))}")
+            f"swap used {_n((m.get('SwapTotal') or 0) - (m.get('SwapFree') or 0))} MiB of {_n(m.get('SwapTotal'))}, "
+            f"swappiness {(_read('/proc/sys/vm/swappiness') or '?').strip()}")
         say(f"  load {c.get('load1')} {c.get('load5')} {c.get('load15')}, clock avg {c.get('mhz_avg')} MHz "
             f"(max {c.get('mhz_max')}), governor {c.get('governor')}")
         for u in ("llama-composer", "llama-triage"):

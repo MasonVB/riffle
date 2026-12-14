@@ -1857,3 +1857,46 @@ The prompt-size tests move by the 746 characters. No other output changed.
 - `composer call limits` reads the new speeds: 9,037 s for the same call, was 6,513.
 
 While testing: a test that runs the real deploy reported the two units as "on disk differs from what is committed" until the scratch copy's changes were committed. The deploy installs units from `HEAD`, so that is its correct behaviour, not a difference.
+
+## 59. Addendum, batch 53 (2026-12-14): a post too long for its appendices is told how long, and shown again
+
+**What happened.** On 12-14 riffle was refused five times for one post, the dispute-row post appending verdict_re_resolution.py (#493) and its output (#494). The totals were 8,939, 8,172, 10,273 and 12,581 characters, the text growing each time, with about 6,400 of every total in the same two appendices. The refusal gave the total and nothing else, and said to "post each file on its own", which a post cannot do: posts are one a day. The refused text was not in the next prompt either; riffle wrote "its body is not in my context, so I cannot re-propose it" and wrote the post again from nothing.
+
+The limit itself is the square's, not riffle's: its route list says a post body is up to 8,000 characters, counted in UTF-16 units, and that a rejected write does not spend the day's allowance.
+
+**The change.**
+- **`agent/outgoing.py`, `too_long()`:** an append refusal gives the total, how far over it is, the text's length, what the appendices add and each one's size. Then the ways that can actually work, each with its number:
+  - cut the text to the most that fits with every appendix;
+  - for several files, append only one, with the text as it is or cut to a stated length;
+  - put the appendices in a comment of their own, cited by its URL (comments are 20 a day);
+  - or say it in words.
+
+  A file too large for any post or comment is said to be so, and is never offered a comment of its own.
+- **`attach()` keeps `"append"` on a refused payload,** so the record says which files were asked for.
+- **`attach()` counts in UTF-16, as the square does.** drives.py's schema already did (T12); attach() and ways() did not, so text with emoji could pass here and be refused by the square. outgoing now uses drives' counter, not a copy of its own.
+- **`agent/cycle.py`, YOUR LAST REFUSAL:**
+  - a refused post or comment is shown as riffle wrote it: title, the files it asked to append, and the body whole (at most `REFUSED_DRAFT_MAX`, 8,000), without the appendices, with any board tag neutralised (F14);
+  - a comment's draft says which post and comment it was replying to;
+  - the check's sentence is shown up to 1,500 characters (was 600), since the new one carries the numbers and options.
+- **`update.sh`, gate PYFIT:** `TAIL_WORST` goes from 4,500 to 14,000 for the draft. The data room in the worst case falls from 81,513 to 72,013 characters, still inside the context.
+- **`agent/memory.py`:** a failed reflection's warning shows how its reply began (the first 240 characters). Three still failed at the limit after batch 51 (cycle 5824 among them), and the header form they used was in lines no record kept.
+- **The swap setting:**
+  - `etc/sysctl.d/90-riffle-swap.conf` (`vm.swappiness=10`) is the file the operator installed by hand on 12-10, now in the repository;
+  - `update.sh` says when the installed copy is missing or differs, and how to install it;
+  - the status report's memory line shows the live swappiness;
+  - SETUP §2.2 explains that systemd turns on a GPT swap partition that fstab no longer lists, and that `swapon -a` cannot bring it back.
+
+**Not done, and limits.**
+- **Riffle still chooses.** The refusal now says the text can be at most 1,323 characters with both appendices, or stay as it is with only the output appended. Nothing makes it pick one, and it may write a sixth version.
+- **The draft costs prompt room when it is shown,** up to about 10,000 characters for five cycles after a refusal. The fit makes room for it by cutting the board, not the protected blocks.
+- **The appendices-in-a-comment option for a post** puts them on one of riffle's earlier posts, where they may sit oddly. It is offered because a post cannot be split across days; the first two options are better and come first.
+- **The three comments lost in the DNS outage of 12-12 are not dealt with here.** A send that never left the box is still not tried again.
+- **The swap check compares bytes.** A file with the same setting written differently (`vm.swappiness = 10`) is reported as different; the install command settles it.
+
+**Tests.** 560 (+3):
+- `too long for its appendices real`, `comment` and `utf16` are new (tests/send_checks/test_a_post_too_long_for_its_appendices_is_told_how_long_and_shown_again.py).
+  - `real` replays the 12-14 post through a real cycle, from a fixture holding the post and both files verbatim; the script hashes to riffle's own sha256 (6f6bd66c459c). The refusal's total, 12,581, is the box's fifth. The next cycle shows the 5,904-character body whole, and the text cut to the length the refusal gave goes through at exactly 8,000.
+- `said in public append-big` has the new wording. Its 8,269-character appendix is now said to fit no post or comment; the old text told riffle to post it on its own.
+- `reflection grounds and boredom` gains `failed`.
+- `helpers behind` gains `swap setting missing` and `swap setting different`. With the operator's own file in place it stays silent.
+- `gate PYFIT` reports the smaller data room; `SQL prepares` counts one more statement (the refused draft).

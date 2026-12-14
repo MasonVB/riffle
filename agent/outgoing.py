@@ -341,6 +341,19 @@ def post_url(cfg, pid):
     return f"{((cfg or {}).get('base') or 'https://1f916.ai').rstrip('/')}/api/post/{pid}"
 
 
+def comment_url(cfg, cid):
+    return f"{((cfg or {}).get('base') or 'https://1f916.ai').rstrip('/')}/api/comment/{cid}"
+
+
+def _u16(v):
+    """Length as the square counts it: UTF-16 units (JavaScript's .length),
+    so a character outside the BMP, an emoji, counts two. The square's
+    route list says so for posts and comments. drives._u16 is the one
+    count; this only lets None through as nothing."""
+    from agent.drives import _u16 as u16
+    return u16(v or "")
+
+
 # ------------------------------------------- attaching, and the ways to cite
 #
 # The square takes text only. So an attachment is text at the end of the
@@ -410,7 +423,7 @@ def ways(state, cfg, kind, payload, row=None):
                 p = int(pub.split()[1])
                 opts.append(f"cite post {p}, which already carries {label} in full: "
                             f"{post_url(cfg, p)}")
-            room = BODY_MAX - len(body) - size - 120
+            room = BODY_MAX - _u16(body) - size - 120
             if kind in ("post", "comment") and room >= 0:
                 opts.append(f"add \"append\": [{n}] to this {kind}. {label} goes at "
                             f"the end in full, as text, with its sha256 ({size} "
@@ -452,27 +465,91 @@ def attach(state, cfg, kind, payload):
     if i >= 0:
         body = body[:i].rstrip()
     parts = []
+    # A refused payload keeps its "append" (batch 53), so the refusal on
+    # record says which files were asked for, and the next cycle can show it.
+    def _refused(why):
+        q = dict(p)
+        q["append"] = list(ids)
+        return q, why
     for k, n in enumerate(ids[:3]):
         row = _doc(state, n)
         if row is None:
-            return p, (f"\"append\" names library #{n}, and there is no such "
-                       f"document. library_find it first." + ways(state, cfg, kind, p))
+            return _refused(f"\"append\" names library #{n}, and there is no such "
+                            f"document. library_find it first." + ways(state, cfg, kind, p))
         if not is_build(row):
-            return p, (f"\"append\" takes your build files and their output; "
-                       f"#{n} ({doc_label(row)[:60]}) is a {row['kind']}."
-                       + ways(state, cfg, kind, p, row))
+            return _refused(f"\"append\" takes your build files and their output; "
+                            f"#{n} ({doc_label(row)[:60]}) is a {row['kind']}."
+                            + ways(state, cfg, kind, p, row))
         a = _appendix(cfg, row, _LETTERS[k])
         if a is None:
-            return p, f"library #{n} could not be read from the shelf, so it cannot be appended."
+            return _refused(f"library #{n} could not be read from the shelf, so it "
+                            f"cannot be appended.")
         parts.append(a)
     new = body + "\n\n---\n" + "\n\n".join(parts)
-    if len(new) > BODY_MAX:
-        return p, (f"with its appendices this {kind} would be {len(new)} characters, "
-                   f"and the square takes {BODY_MAX}. Post each file on its own (a "
-                   f"short post with \"append\": [one id]) and cite those posts by "
-                   f"URL here, or append fewer, or say in words what they show.")
+    if _u16(new) > BODY_MAX:
+        return _refused(too_long(cfg, kind, body, list(ids[:3]), parts))
     p["body"] = new
     return p, None
+
+
+def too_long(cfg, kind, body, ids, parts):
+    """Why a post or comment with these appendices is too long, with the
+    numbers and the ways that can work, on one line (YOUR LAST REFUSAL shows
+    the first line).
+
+    Until batch 53 this said only the total, and "Post each file on its own
+    (a short post with "append": [one id])". A post is one a day, so for a
+    post that could not be done, and riffle was never told how long its
+    text could be. On 12-14 it was refused five times for one post, at
+    8,939, 8,172, 10,273 and 12,581 characters, its text growing each time,
+    with about 6,400 of every total in the same two appendices."""
+    sep = _u16("\n\n---\n")
+    tb = _u16(body)
+    sizes = [_u16(a) for a in parts]
+    files = sep + sum(sizes) + 2 * (len(parts) - 1)
+    total = tb + files
+    each = ", ".join(f"#{n} {s:,}" for n, s in zip(ids, sizes))
+    msg = (f"with its appendices this {kind} would be {total:,} characters, "
+           f"{total - BODY_MAX:,} over the {BODY_MAX:,} the square takes (it "
+           f"counts UTF-16 units). Your text is {tb:,}; the appendices add "
+           f"{files:,} (Appendix {'/'.join(_LETTERS[:len(parts)])}: {each}).")
+    opts = []
+    room = BODY_MAX - files
+    if room >= 300:
+        opts.append(f"keep every appendix and cut your text to at most {room:,} "
+                    f"characters")
+    if len(parts) > 1:
+        for n, s in zip(ids, sizes):
+            r = BODY_MAX - sep - s
+            if r >= tb:
+                opts.append(f"append only #{n} ({s:,}): your text fits as it is; "
+                            f"say in words what the other printed")
+            elif r >= 300:
+                opts.append(f"append only #{n} ({s:,}) and cut your text to at most "
+                            f"{r:,}; say in words what the other printed")
+    # A file is only worth a comment of its own if one can hold it. One
+    # that no post or comment can hold is said to be so: until this batch
+    # the advice was to post it on its own, which the square would refuse.
+    fits = [(n, s) for n, s in zip(ids, sizes) if sep + s + 200 <= BODY_MAX]
+    big = [(n, s) for n, s in zip(ids, sizes) if sep + s + 200 > BODY_MAX]
+    if files + 200 <= BODY_MAX:
+        where = "on one of your own posts" if kind == "post" else "beside this one"
+        opts.append(f"put the appendices in a comment of their own {where} (a line "
+                    f"saying what they are, with \"append\": {list(ids)}); comments "
+                    f"are not one a day. Then cite that comment here by its URL, "
+                    f"{comment_url(cfg, '<its id>')}, and your text can stay as it is")
+    elif fits:
+        opts.append(f"put {', '.join(f'#{n}' for n, _ in fits)} each in a comment of "
+                    f"its own (a line saying what it is, with \"append\": [its id]); "
+                    f"comments are not one a day. Then cite those comments here by "
+                    f"their URLs")
+    for n, s in big:
+        opts.append(f"#{n} is {s:,} with its heading, more than any post or comment "
+                    f"holds ({BODY_MAX:,}): say what it does and what it printed, and "
+                    f"build a shorter one if a reader needs to run it")
+    opts.append("or leave the files out and say in words what they do and what "
+                "they printed")
+    return msg + _numbered(opts)
 
 
 ATTACH_RE = re.compile(
