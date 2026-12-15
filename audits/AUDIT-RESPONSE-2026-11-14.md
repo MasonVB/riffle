@@ -1900,3 +1900,21 @@ The limit itself is the square's, not riffle's: its route list says a post body 
 - `reflection grounds and boredom` gains `failed`.
 - `helpers behind` gains `swap setting missing` and `swap setting different`. With the operator's own file in place it stays silent.
 - `gate PYFIT` reports the smaller data room; `SQL prepares` counts one more statement (the refused draft).
+
+## 60. Addendum, batch 54 (2026-12-14): the composer moves to 4 bits, and a model server's unit waits for its model
+
+**The decision.** The 3-bit model ran four days steadily. RAM in use held at 19.2–19.5 GiB on average, at most 20.3, from 12-10 18:00 to 12-14, by the box's own minute samples. It wrote at 3.4 tokens/s and read at 10.8, the 1-bit's speed. The operator chose the 4-bit quant, UD-Q4_K_XL: 111.3 GB, about 82.5 GB of weights beside the same 28.8 GB table. Unsloth's figures put it on the full model's top token 92.3% of the time, against the 3-bit's 88.3%, with mean KL divergence 0.047 against 0.107.
+
+**The change.**
+- **`systemd/llama-composer.service`:** `--model` names the 4-bit's first piece, `/opt/models/flash-next-q4/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf`. The header records the decision, the sizes, the operator's bar for going back (writing under about 2 tokens/s) and the way back to the 3-bit.
+- **`config.example.yaml`:** `read_tok_s` and `write_tok_s` go from 7 and 2.2 to 5 and 1.6. They size each call's time limit only; the cycle's total, and so gate 6's worst path, does not move. A cold cycle-sized call is allowed about 4.3 hours, inside CALL_CAP's 5. The box's config.yaml needs the same two numbers by hand.
+- **`update.sh`, the unit install step:** a changed `llama-*.service` is installed only once every piece of the model its ExecStart names is on disk, and nothing under the model's folder or the download's `.cache` is `.incomplete`. Until then the installed unit stays, and the deploy says what is missing. A new unit takes effect at the server's next restart. A reboot, a crash or riffle's own restart request could cause that during the download, and a llama-server whose model is missing does not start. The 3-bit's first piece (10.9 MB) was on disk two hours before its last, so checking that one file would not have been enough. The check reads the ExecStart line, not the comments (the header says "--model names it"), and if it fails to run it says so rather than stopping the deploy.
+- **README:** the diagram names the 4-bit. The 3-bit's live speeds are recorded in the model table.
+
+**Not done, and limits.**
+- **The four-piece name is taken from one public deployment note and from the sizes,** not from the download itself: Hugging Face's model page does not list the pieces. If the name is wrong, the deploy names the missing file and keeps the 3-bit. That is safe, but it needs a corrected unit.
+- **The speed of the 4-bit is not known.** The estimate for the 3-bit (a third slower) was wrong, and no estimate is made here; the status report measures it.
+- **A download abandoned partway leaves `.incomplete` files,** which hold the unit back until they are deleted.
+- **The 3-bit (89.5 GB) and 1-bit (68 GB) files stay on disk** for the way back.
+
+**Tests.** 561 (+1): `model on disk first` (tests/deploy/test_the_deploy_installs_a_model_server_only_once_its_model_is_on_disk.sh) runs the install step against four states of the download: not started, first piece only, all pieces with one still `.incomplete`, and done. The unit is installed only in the last. `cortex limits` reports the longer call limit (12,490 s for its 80,791-character call, against 9,037).

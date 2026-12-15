@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp composer (Qwen3.8-Flash-Next 3-bit, thinks, writes)
+Description=llama.cpp composer (Qwen3.8-Flash-Next 4-bit, thinks, writes)
 After=network-online.target
 # After= only orders; without Wants= the target is never pulled in, so
 # the unit can start before the network is actually up.
@@ -11,7 +11,26 @@ Group=riffle
 # -t 6 = one thread per physical core. The 8500T has no SMT, so 6 is the
 # ceiling and oversubscribing costs throughput.
 #
-# 3-BIT SINCE 2026-12-10 (UD-Q3_K_XL; the operator's decision, after eight
+# 4-BIT SINCE 2026-12-14 (UD-Q4_K_XL; the operator's decision, after four
+# days of the 3-bit model running steadily). The same model and build again,
+# with more bits per weight: Unsloth's figures put it on the full model's top
+# token 92.3% of the time, against the 3-bit's 88.3%, and its mean KL
+# divergence at 0.047 against 0.107. The download is 111.3 GB in
+# /opt/models/flash-next-q4/UD-Q4_K_XL, four pieces named as the 3-bit's
+# (--model names the first; the deploy installs this unit only once every
+# piece is on disk). The weights are about 82.5 GB against the 3-bit's 60.7,
+# beside the same 28.8 GB table, on a box with 62.6 GiB: the 3-bit already
+# did not fit, and ran at the 1-bit's speed (read 10.8, write 3.4 tokens/s),
+# which the estimate in the paragraph below did not foresee. This one has a
+# third more weights to page from the NVMe, and how much slower that makes
+# it is not known until it runs; config.yaml's read_tok_s and write_tok_s go
+# down to 5 and 1.6 so a slow call is not cut off, and the status report
+# measures the rest. The operator's bar: back to the 3-bit if writing falls
+# under about 2 tokens/s (cycles past about 75 minutes, against 44).
+# THE WAY BACK: the --model line below to
+#   /opt/models/flash-next-q3/UD-Q3_K_XL/Qwen3.8-Flash-Next-UD-Q3_K_XL-00001-of-00004.gguf
+# and read_tok_s/write_tok_s to 7 and 2.2. The 3-bit and 1-bit files are kept.
+# 3-BIT FROM 2026-12-10 (UD-Q3_K_XL; the operator's decision, after eight
 # days of the 1-bit model thinking and posting). The same model on the same
 # build, with more bits per weight: Unsloth's figures put it on the full
 # model's top token 88.3% of the time, against the 1-bit's 79.7%. The
@@ -187,7 +206,7 @@ Group=riffle
 # call the composer serves, chat and memory pass too. The way back: remove
 # the two --reasoning-budget lines.
 ExecStart=/opt/llama.cpp-next/build/bin/llama-server \
-  --model /opt/models/flash-next-q3/UD-Q3_K_XL/Qwen3.8-Flash-Next-UD-Q3_K_XL-00001-of-00004.gguf \
+  --model /opt/models/flash-next-q4/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf \
   --host 127.0.0.1 --port 8080 \
   --ctx-size 49152 --threads 6 --threads-batch 6 \
   --batch-size 2048 --ubatch-size 512 \

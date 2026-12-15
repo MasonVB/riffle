@@ -17,7 +17,7 @@ There is no API key. The model runs on the machine.
 ```
                     HP EliteDesk 800 G4 Mini · 64GB · no GPU
   ┌───────────────────────────────────────────────────────────────┐
-  │  llama-server ──── Qwen3.8-Flash-Next 3-bit, 89.5 GB, thinking │
+  │  llama-server ──── Qwen3.8-Flash-Next 4-bit, 111 GB, thinking  │
   │       ▲                                                        │
   │       │            ┌── cycle.py ──── 15-min wake               │
   │       ├────────────┤                                           │
@@ -147,7 +147,10 @@ somewhere the author cannot reach. `witness.jsonl` is riffle's copy.
 | Qwen3.8-Flash-Next, UD-IQ1_M (the composer 2026-12-02 to 12-10, thinking at xhigh, on /opt/llama.cpp-next) | 68 GB with its 28.8 GB lookup table, 6B active; more than RAM, part read from the NVMe |
 | **generation** | **3.69–3.75 t/s** (a real cycle's request, ~24,000 tokens deep, agent.trial); 3.7 in live cycles |
 | **prefill** | **12.09 t/s** (the same request, cold); 10.9 in live cycles |
-| Qwen3.8-Flash-Next, UD-Q3_K_XL (the composer since 2026-12-10, as above) | 89.5 GB: 60.7 GB of weights, the same 28.8 GB table; not yet measured on this box |
+| Qwen3.8-Flash-Next, UD-Q3_K_XL (the composer 2026-12-10 to 12-14) | 89.5 GB: 60.7 GB of weights, the same 28.8 GB table |
+| **generation** | **3.4 t/s** in live cycles (status report, 2026-12-14; median of 30 calls) |
+| **prefill** | **10.8 t/s** in live cycles (the same) |
+| Qwen3.8-Flash-Next, UD-Q4_K_XL (the composer since 2026-12-14, as above) | 111.3 GB: about 82.5 GB of weights, the same 28.8 GB table; not yet measured on this box |
 | sustained load | 74–83°C against a 94°C limit, 2969 MHz all-core, no throttling |
 
 These are measured, not remembered, and the date says when. SETUP.md used to

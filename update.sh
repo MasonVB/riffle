@@ -1597,8 +1597,53 @@ for f in $(git ls-files systemd/); do
   if [ -f "$f" ] && ! cmp -s "$f" "$committed"; then
     echo "!! $f on disk differs from what is committed; the committed version is used"
   fi
+  # A MODEL SERVER'S MODEL MUST BE ON DISK FIRST (batch 54). The new unit
+  # takes effect at the server's next restart, which nothing here does, but
+  # a reboot, a crash or riffle's own restart request would, and a server
+  # whose --model is missing does not start: riffle would stop. A model in
+  # pieces (-00001-of-00004.gguf) needs every piece, and a download still
+  # running leaves .incomplete files under its folder: the 3-bit's first
+  # piece, 10.9 MB, was in place two hours before its last. Until all of it
+  # is there the old unit stays, and the next deploy tries again.
+  _model_wait=""
+  case "$name" in
+    llama-*.service)
+      _model_wait=$(RIFFLE_INSTALL_ROOT="${RIFFLE_INSTALL_ROOT:-}" python3 - "$committed" <<'PYM'
+import os, re, sys, glob
+# The command, not the comments: the header says "--model names it".
+lines = [l for l in open(sys.argv[1]).read().split("\n") if not l.lstrip().startswith("#")]
+unit = "\n".join(lines).replace("\\\n", " ")
+start = re.search(r"^ExecStart=.*$", unit, re.M)
+m = re.search(r"\s--model[ =](\S+)", start.group(0)) if start else None
+if not m:
+    sys.exit(0)
+root = os.environ.get("RIFFLE_INSTALL_ROOT", "")
+first = m.group(1)
+parts = [first]
+k = re.search(r"-(\d{5})-of-(\d{5})\.gguf$", first)
+if k:
+    n = int(k.group(2))
+    parts = [first[:k.start()] + f"-{i:05d}-of-{n:05d}.gguf" for i in range(1, n + 1)]
+missing = [p for p in parts if not os.path.isfile(root + p)]
+d = os.path.dirname(root + first)
+busy = sorted(glob.glob(os.path.join(d, "**", "*.incomplete"), recursive=True)
+              + glob.glob(os.path.join(os.path.dirname(d), ".cache", "huggingface", "download", "**", "*.incomplete"), recursive=True))
+if missing and len(parts) == 1:
+    print(f"its model, {first}, is not there")
+elif missing:
+    print(f"{len(missing)} of its {len(parts)} model files are not there yet ({os.path.basename(missing[0])}"
+          + (f" and {len(missing) - 1} more" if len(missing) > 1 else "") + ")")
+elif busy:
+    print(f"its model is still downloading ({len(busy)} .incomplete file{'s' if len(busy) > 1 else ''} beside it)")
+PYM
+) || _model_wait="its model could not be checked (python3 failed)"
+      ;;
+  esac
   if [ ! -e "$dest" ]; then
     echo "  $name is in the repo but not installed; left alone"
+  elif [ -n "$_model_wait" ] && ! cmp -s "$committed" "$dest"; then
+    echo "  $name not installed yet: $_model_wait."
+    echo "    The installed one stays, so a restart keeps its model. Deploy again once it is all there."
   elif ! cmp -s "$committed" "$dest"; then
     if sudo install -m 0644 -o root -g root "$committed" "$dest"; then
       changed+=("$name")

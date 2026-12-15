@@ -104,8 +104,17 @@ llm:
     # "write" speeds will say. A cold cycle-sized call is then allowed about
     # 2.5 hours, well inside CALL_CAP (5 hours). Back to 10 and 3.0 with the
     # 1-bit model.
-    read_tok_s: 7
-    write_tok_s: 2.2
+    #
+    # 5 and 1.6 since 2026-12-14, for the 4-bit quant (UD-Q4_K_XL). The 3-bit
+    # measured 10.8 and 3.4, the 1-bit's speed, against the third slower
+    # estimated above: the estimate was wrong, and this one may be too. The
+    # 4-bit has a third more weights to read from the NVMe. These numbers
+    # only size each call's time limit (the cycle's total is fixed), so set
+    # low they cost nothing but a later timeout on a call that has hung. A
+    # cold cycle-sized call is then allowed about 4.3 hours, inside CALL_CAP
+    # (5 hours). Back to 7 and 2.2 with the 3-bit.
+    read_tok_s: 5
+    write_tok_s: 1.6
   triage:
     url: http://127.0.0.1:8081
     max_tokens: 400
