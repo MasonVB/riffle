@@ -278,6 +278,16 @@ def memory():
     if "MemTotal" in m and "MemAvailable" in m:
         m["UsedMiB"] = m["MemTotal"] - m["MemAvailable"]
         m["PctUsed"] = round(100.0 * m["UsedMiB"] / m["MemTotal"], 1)
+    # Swap written and read since boot, MiB (batch 55). Swap in use says how
+    # much sits there, not how much traffic goes through it: on 2026-12-15
+    # swap held 16.7 GB, steady, while 20 GiB went to it every ten minutes.
+    try:
+        for line in open("/proc/vmstat"):
+            k, _, v = line.partition(" ")
+            if k in ("pswpout", "pswpin"):
+                m["SwapOutMiB" if k == "pswpout" else "SwapInMiB"] = int(v) * 4096 // 1048576
+    except (OSError, ValueError):
+        pass
     return m
 
 

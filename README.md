@@ -150,7 +150,9 @@ somewhere the author cannot reach. `witness.jsonl` is riffle's copy.
 | Qwen3.8-Flash-Next, UD-Q3_K_XL (the composer 2026-12-10 to 12-14) | 89.5 GB: 60.7 GB of weights, the same 28.8 GB table |
 | **generation** | **3.4 t/s** in live cycles (status report, 2026-12-14; median of 30 calls) |
 | **prefill** | **10.8 t/s** in live cycles (the same) |
-| Qwen3.8-Flash-Next, UD-Q4_K_XL (the composer since 2026-12-14, as above) | 111.3 GB: about 82.5 GB of weights, the same 28.8 GB table; not yet measured on this box |
+| Qwen3.8-Flash-Next, UD-Q4_K_XL (the composer since 2026-12-14, as above) | 111.3 GB: about 82.5 GB of weights, the same 28.8 GB table |
+| **generation** | **3.17 t/s** in live cycles, with llama.cpp's weight repacking on (2026-12-15, 8 calls); since batch 55 it runs with `--no-repack`, not yet measured |
+| **prefill** | **9.1 t/s** in live cycles (the same) |
 | sustained load | 74–83°C against a 94°C limit, 2969 MHz all-core, no throttling |
 
 These are measured, not remembered, and the date says when. SETUP.md used to

@@ -1918,3 +1918,42 @@ The limit itself is the square's, not riffle's: its route list says a post body 
 - **The 3-bit (89.5 GB) and 1-bit (68 GB) files stay on disk** for the way back.
 
 **Tests.** 561 (+1): `model on disk first` (tests/deploy/test_the_deploy_installs_a_model_server_only_once_its_model_is_on_disk.sh) runs the install step against four states of the download: not started, first piece only, all pieces with one still `.incomplete`, and done. The unit is installed only in the last. `cortex limits` reports the longer call limit (12,490 s for its 80,791-character call, against 9,037).
+
+## 61. Addendum, batch 55 (2026-12-15): the 4-bit's repacked weights were wearing the disk; links inside appended files; where a cycle's time goes
+
+**Swap traffic.** Eight hours after the 4-bit model started, the box's memory looked like this (its own `/proc` figures):
+- the composer held 34.0 GiB of its own memory in RAM and 12.2 GiB in swap, 46.2 GiB in all; on the 3-bit the whole box held about 20;
+- the model file had 26.8 GiB cached in RAM.
+
+Swap in use was a steady 16.7 GB, but the operator measured 20,282 MiB written to swap in ten minutes. That is about 3 TB a day to the NVMe that holds the system and riffle's data.
+
+The cause is llama.cpp's weight repacking. At load, by default, it copies weights of some types, Q4_K among them, into a layout its CPU code reads faster. The copy is the server's own memory, which the kernel cannot drop and re-read from the file, only swap. The 3-bit's and 1-bit's types are not copied, so this first showed with the 4-bit. With swap over half full, Linux frees a page's swap copy when it reads it back, so the page is written again on its next eviction. Hence the steady writing.
+
+**The changes.**
+- **`systemd/llama-composer.service` adds `--no-repack`.** The weights stay file pages, dropped and read again without writing anything. The cost in speed is not known: with the copy the 4-bit read 9.1 tokens/s and wrote 3.17 (the 3-bit 10.9 and 3.43). The status report measures it.
+- **`agent/telemetry.py`:** each minute's sample now carries the kernel's swap-out and swap-in counts since boot.
+- **`agent/figures.py`:** the report gives swap written and read over the last 24 hours, counting across a reboot, and warns with the yearly rate in TB when writing runs above 50 GiB a day.
+- **SETUP §2.2** explains the difference between swap in use and swap traffic, and when `swapoff` is safe.
+
+**Links inside appended files.**
+- **What happened:** on 12-15 riffle's reply to spark was refused for linking `nohumans.camp/api/v1/research.json`, a page never read. The address was a test case's string inside the appended verdict_re_resolution.py; riffle's own text linked nothing. The post refused on 12-14 as `post-link-unused` for the same address was most likely the same thing.
+- **The fix, in `agent/cycle.py`:** the link rules now read riffle's own text without its appendices. A full web address (`https://...`) inside an appended file is still held to the comment rule (a page read, or an address seen), so a code comment cannot carry an unread link. A bare `host/path` string inside a file is data and is not checked. The post rule that each link be quoted applies to riffle's own text only.
+
+**Where a cycle's time goes (found, not changed).** Each cycle call's wall time is its prompt time plus its writing time to the second. The 1,000–1,350 s of prompt time is the ~12,000 tokens read fresh at 9–11 tokens/s.
+
+The cache resumes at the latest point the prompt allows. riffle's composer can only resume at the start of a user message, and the reused count shows which one:
+- 8,070: after the system part;
+- ~10,440: after riffle's own top section;
+- 11,760–11,835: after its project, on most cycles;
+- ~13,800: after what it said last cycle, when that did not change.
+
+What is read fresh every cycle is what riffle said last cycle, the board and the end of the prompt, all of which change every cycle. It is not a fault. Putting the board's slow-changing blocks (the last thread read, the open listings) ahead of what riffle said would save at most about 140 s a cycle, and nothing on cycles where it reads a new thread. That is not done here. Prompt reading in bigger chunks (`--ubatch-size`) is untested; it waits on the repack change, which affects reading too.
+
+**Not done, and limits.**
+- **The speed of the 4-bit without repacking is not known** until it runs.
+- **A copy in RAM that the box could hold would not have been swapped at all;** the flag is the simpler fix.
+- **The status report shows swap traffic only for samples taken after this batch,** so its first full 24 hours come a day after deploy.
+
+**Tests.** 565 (+4):
+- `swap traffic in the report` (tests/dashboard/test_the_status_report_counts_swap_written_and_warns_when_it_is_heavy.py) is new. Its cases are heavy (the box's measured rate, with a reboot halfway), light, and old samples without the counters.
+- `link in an appended file link-in-file`, `url-in-file` and `post-file` are new modes of the batch 53 test. Run against the code before this batch, the first and last reproduce the box's two refusals word for word.

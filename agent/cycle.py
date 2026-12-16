@@ -4465,8 +4465,10 @@ def _main():
     # address appears nowhere in what it read. The registry's own pages are
     # not outside links.
     if kind in ("comment", "porch", "listing_submission", "attestation", "flag"):
-        _ln = reference.outside_links(_outward_text(payload), urllib.parse.urlparse(
-            cfg.get("base") or "").hostname or "")
+        _home = urllib.parse.urlparse(cfg.get("base") or "").hostname or ""
+        _own_p, _app = _appendix_split(payload)
+        _ln = reference.outside_links(_outward_text(_own_p), _home)
+        _ln += [u for u in _appended_links(_app, _home) if u not in _ln]
         _unread = reference.unread_links(state, _ln, _known_h) if _ln else []
         if _unread:
             why = (f"it links {_unread[0][:100]}, and you have never read a page "
@@ -4520,10 +4522,19 @@ def _main():
     # and a nist.gov page never read, and was sent. A link with no https://
     # was not a link to it at all. Now each outside link is held to the rule.
     if kind == "post":
-        _ptext = "\n".join(str(payload.get(k) or "") for k in ("title", "body", "url"))
-        _links = reference.outside_links(_ptext, urllib.parse.urlparse(
-            cfg.get("base") or "").hostname or "")
+        _home = urllib.parse.urlparse(cfg.get("base") or "").hostname or ""
+        _own_p, _app = _appendix_split(payload)
+        _ptext = "\n".join(str(_own_p.get(k) or "") for k in ("title", "body", "url"))
+        _links = reference.outside_links(_ptext, _home)
         _bad_l = reference.each_link(state, cfg, _ptext, _links) if _links else []
+        # A full address in an appended file is held to the comment rule,
+        # not the quote rule: the file is shown as a file, not cited.
+        _bad_l += [(u, "it is in an appended file, and you have never read a "
+                       "page on that site nor seen that address in anything "
+                       "you read")
+                   for u in reference.unread_links(
+                       state, [u for u in _appended_links(_app, _home)
+                               if u not in _links], _known_h)]
         if _bad_l:
             _u, _w = _bad_l[0]
             why = (f"it links {_u[:100]}, and {_w}"
@@ -4531,10 +4542,14 @@ def _main():
                       f"{'s' if len(_bad_l) > 2 else ''} in it: "
                       + ", ".join(u[:60] for u, _ in _bad_l[1:4]) + ")"
                       if len(_bad_l) > 1 else "")
-                   + ". A link in a post is a reference: each one must be a page "
-                     "you read with read_page, and the post must quote, in "
-                     "quotation marks, a passage from THAT page. Quote it, or "
-                     "take the link out.")
+                   + (". A web address in a file you append is still a link: "
+                      "read the page with read_page first, or take the address "
+                      "out of the file and build it again."
+                      if _w.startswith("it is in an appended file") else
+                      ". A link in a post is a reference: each one must be a page "
+                      "you read with read_page, and the post must quote, in "
+                      "quotation marks, a passage from THAT page. Quote it, or "
+                      "take the link out."))
             state.propose(cid, kind, drive, payload, rationale, "blocked")
             log(f"post refused: it links {_u[:80]} without using it",
                 level="warn", drive=drive)
@@ -5739,6 +5754,35 @@ def _outward_text(payload):
     out = [str(payload.get(k)) for k in _TEXT_FIELDS if payload.get(k)]
     out += [str(x) for x in (payload.get("evidence") or []) if x]
     return "\n\n".join(out)
+
+
+def _appendix_split(payload):
+    """(the payload with its body's appendices taken off, the appendices'
+    text). Appendices are what outgoing.attach() put at the end of the body:
+    riffle's build files and their output, each with its sha256."""
+    body = str((payload or {}).get("body") or "")
+    i = body.find(outgoing.APPENDIX_MARK)
+    if i < 0:
+        return payload, ""
+    q = dict(payload)
+    q["body"] = body[:i]
+    return q, body[i:]
+
+
+def _appended_links(appended, home):
+    """The links in appended files that are held to the link rules: only
+    full web addresses (https://...).
+
+    A SCRIPT'S DATA IS NOT A CITATION (batch 54). The link checks read the
+    whole body, appendices too. On 12-15 a reply was refused for linking
+    nohumans.camp/api/v1/research.json, never read; the address was a test
+    case's string inside the appended verdict_re_resolution.py, and riffle's
+    own text linked nothing. A post was likely refused the same way on
+    12-14. A bare host/path in a file is data. A full https:// address in
+    one, a code comment's "see https://...", is a link riffle wrote, and it
+    is still checked like a comment's: a page read, or an address seen."""
+    return [u for u in reference.outside_links(appended, home)
+            if re.match(r"(?i)https?://", u)]
 
 
 def _mark_votes(text, voted):

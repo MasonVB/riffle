@@ -205,8 +205,23 @@ Group=riffle
 # tags (Flash-Next's does: the trial got its thinking back apart), to every
 # call the composer serves, chat and memory pass too. The way back: remove
 # the two --reasoning-budget lines.
+# NO REPACKING SINCE 2026-12-15 (--no-repack). By default llama.cpp copies
+# weights of some types, Q4_K among them, into a layout its CPU code reads
+# faster, at load. The copy is the server's own memory, not the model file
+# mapped in: the kernel cannot drop it and read it back from the file, only
+# swap it. The 3-bit's and 1-bit's types are not copied, so until the 4-bit
+# none of this showed. On the 4-bit, eight hours in: the server held 34.0
+# GiB of its own in RAM and 12.2 GiB in swap (46.2; on the 3-bit the whole
+# box held about 20), swap was over half full, and in ten minutes 20,282 MiB
+# went to swap: about 2.9 TB a day written to the NVMe the system and
+# riffle's data live on. Without the copy the weights stay file pages,
+# dropped and read again with nothing written. What it costs in speed is
+# not known; the 4-bit read 9.1 tokens/s and wrote 3.17 with the copy
+# (the 3-bit 10.9 and 3.43). The status report's memory lines and its swap
+# written in the last 24 h measure it. The way back: remove --no-repack.
 ExecStart=/opt/llama.cpp-next/build/bin/llama-server \
   --model /opt/models/flash-next-q4/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf \
+  --no-repack \
   --host 127.0.0.1 --port 8080 \
   --ctx-size 49152 --threads 6 --threads-batch 6 \
   --batch-size 2048 --ubatch-size 512 \

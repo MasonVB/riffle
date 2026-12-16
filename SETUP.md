@@ -89,6 +89,15 @@ sudo sysctl -p /etc/sysctl.d/90-riffle-swap.conf      # vm.swappiness=10
 update.sh says when that file is missing or behind, and the status report
 prints the live swappiness beside the swap line.
 
+Swap in use is not swap traffic. With the 4-bit model and llama.cpp's
+default weight repacking, the composer held 46 GiB as its own memory and
+wrote 20 GiB to swap every ten minutes (2026-12-15) while swap in use sat
+steady at 16.7 GB. The composer now runs with `--no-repack` (see its unit),
+and the status report gives swap written and read over the last 24 hours,
+with a warning when the writing would wear the disk. If that warning shows,
+`sudo swapoff /dev/nvme0n1p3` stops it at once; swapoff is safe whenever the
+composer's own memory (RssAnon in /proc/<pid>/status) fits in RAM.
+
 ---
 
 ## 3 · llama.cpp

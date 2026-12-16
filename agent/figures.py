@@ -307,14 +307,17 @@ def report(state, cfg):
         for p, d in telemetry.disks().items():
             say(f"  disk {p}: {d['free_gb']} GB free of {d['total_gb']} ({d['pct_used']}% used)")
         # The last day of the once-a-minute samples, at their extremes.
-        rows = _q(state, "SELECT payload FROM telemetry WHERE kind='sample' AND ts > ?", (_utc(24),))
-        avail, load, temp = [], [], []
+        rows = _q(state, "SELECT payload FROM telemetry WHERE kind='sample' AND ts > ? ORDER BY id",
+                  (_utc(24),))
+        avail, load, temp, swo, swi = [], [], [], [], []
         for (p,) in rows:
             try:
                 j = json.loads(p)
             except ValueError:
                 continue
             avail.append((j.get("mem") or {}).get("MemAvailable"))
+            swo.append((j.get("mem") or {}).get("SwapOutMiB"))
+            swi.append((j.get("mem") or {}).get("SwapInMiB"))
             load.append((j.get("cpu") or {}).get("load1"))
             # telemetry.temps() is flat, {"coretemp.Core 0": 78.0, ...}; this
             # read only nested dicts, so "hottest" was always "-" (2026-11-19).
@@ -328,6 +331,31 @@ def report(state, cfg):
                 f"{_n(min([a for a in avail if a is not None], default=None))} MiB, "
                 f"highest load {max([x for x in load if x is not None], default='-')}, "
                 f"hottest {max(temp, default='-')}")
+            wrote, read, span = _traffic(swo), _traffic(swi), _span(swo)
+            if wrote is not None:
+                say(f"  swap traffic over {span:,} of those samples: written {wrote / 1024:,.1f} GiB, "
+                    f"read {read / 1024:,.1f} GiB"
+                    # Decimal TB, as a disk's rated endurance (TBW) is given.
+                    + (f". WARNING: that is about {wrote * 1048576 / 1e12 * 525600 / max(span, 1):,.0f} TB a "
+                       f"year written to the disk swap is on"
+                       if wrote > 1024 * max(span, 1) / 1440 * 50 else ""))
+
+    def _span(vals):
+        """How many samples carry the swap counters (samples older than
+        batch 55 do not)."""
+        return sum(1 for v in vals if isinstance(v, int))
+
+    def _traffic(vals):
+        """MiB counted by a since-boot counter across samples, in order; a
+        reboot resets the counter, and after one the new count is all new.
+        None if no sample carries it."""
+        vals = [v for v in vals if isinstance(v, int)]
+        if not vals:
+            return None
+        total = 0
+        for a, b in zip(vals, vals[1:]):
+            total += b - a if b >= a else b
+        return total
 
     def composer():
         comp = (cfg.get("llm") or {}).get("composer") or {}
