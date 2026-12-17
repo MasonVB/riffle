@@ -2035,3 +2035,61 @@ The refusal block (YOUR LAST REFUSAL, batch 53 for the draft) showed only the la
 - **Lessons about refusals still do not reach long-term memory** (consolidate.py's rule that a lesson stand on what it cites keeps them short term, seven days). Whether to let a lesson stand on a refusal's own words is left until this batch has been seen working.
 
 **Tests.** 574 (+4): `earlier refusals post`, `post-sent`, `reply` and `single` (tests/send_checks/test_riffle_sees_every_refusal_of_the_same_draft.py) seed the 12-17 loop's refusals, run a cycle and read its prompt. On the code before this batch, none lists anything.
+
+## 65. Addendum, batch 59 (2026-12-17): a refused post or reply is told every problem at once, and the rules are in the prompt before it writes
+
+**What happened.** The 12-17 loop of §64 had a second cause besides the one-refusal-deep block: each check refused on its own and stopped the cycle. A post with two problems was told the first; the second showed only once the first was fixed, a cycle (about 20 minutes) and a try later. And riffle learnt the rules from those refusals: WHAT CAN STOP AN ACTION summarised them, and the payload reference gave `"body": <=8000 chars` without saying appended files count too. Nine of the length refusals on 12-14 and 12-17 were riffle sizing its text alone.
+
+The operator's decision the same day: every post and reply goes through every check, the refusal lists every problem, and riffle is given all the rules before it writes.
+
+**The change.**
+- **`agent/cycle.py`, the checks on a post or reply:** each content check now records its problem and goes on, instead of refusing and ending the cycle.
+  - Covered: the length with appendices, an invented instruction, unknown and unresolvable hashes, the figure check, the parent, operator rejections, repeats, comment limits, unread links, the reference rule, unused links, the 14 checks of `outgoing.check_all` and the second read.
+  - With one problem, the refusal is exactly what it was.
+  - With several, one refusal is proposed as blocked, and riffle is told "it fails N checks, and each one must be fixed before it can go: (1) … (2) …".
+    - Each item is the check's own words.
+    - The cycle's outcome is the first problem's, and its notes list them all.
+  - The gates (cooldown, not ready, cap, no project, already queued, the figure check's own error) still stop at once, since nothing about the text can pass them.
+    - One order changed: the length check runs before the gates, and used to refuse a too-long post even while posting was closed. Now its problem is held, the gate stops the cycle, and riffle is told only that posting is closed. The length shows on the first try once it opens.
+  - The second read is a model call. It still runs only once the cheaper checks are done, and now also when they found problems, so a refused reply costs the triage model one call more than before.
+  - The figure check's in-cycle rewrite (one or two untraced figures) runs only when nothing else is wrong. A rewrite for figures alone would come back with the other problems still in it.
+- **`agent/outgoing.py`:**
+  - `attach(..., whole=True)`: a post refused for length comes back with its files appended all the same, so every other check reads the text that would be sent. The figure check needs this, since a figure a build printed counts when the build is appended.
+  - `check_all` returns every (outcome, why) and `check` keeps returning the first.
+  - **`POST_RULES`:** one line per rule, 17 lines (~2,900 characters), each naming the outcomes it covers.
+  - `library_reference` names an appended output as "output of X". It had said the script's name, telling riffle `verdict_re_resolution.py` was Appendix B when Appendix B was that script's output.
+- **The rules before the writing:** WHAT CAN STOP AN ACTION ends with "A POST OR REPLY MUST PASS EVERY ONE OF THESE…" and the 17 lines.
+  - They are static, so they stay in the cached head of the prompt.
+  - They are written as facts about the square and the checks, not as advice.
+- **`agent/cortex.py`:** the payload reference says `"body": <=8000 chars WITH any appended files`.
+- **The bug in batch 58, fixed (`_files_of`):** a refusal after the files attached is stored with the files in its body and no "append". The earlier-refusal lines and the refused draft therefore said "nothing appended" for it: on the box, the line for cycle 5903 would have shown no file.
+  - The test had seeded its rows with "append" kept, so it never showed this.
+  - The files are now read back from the appendix headings by their sha256 (`outgoing.appended_ids`).
+  - The lesson: seed a test from rows as the code stores them, not as the test imagines them.
+- **The refusal shown in the next prompt is kept to 4,000 characters (was 1,500)**, because a refusal naming four problems runs past 1,500.
+- **`update.sh`, gate PYFIT:**
+  - `TAIL_WORST` rises from 16,500 to 19,000 (the 2,500 more of refusal).
+  - `PROTECTED_WORST` rises from 9,500 to 12,400 (the rules).
+  - The data room in the worst case falls from 69,513 to 66,965 characters.
+  - The protected worst still fits it.
+
+**Not done, and limits.**
+- **Every prompt is ~2,900 characters (~830 tokens) longer, all of it in the cached head.** After a change to the head, the first cycle reads it fresh (about 90 seconds at ~10 tokens a second). Every cycle after that reuses it.
+- **Problems that depend on each other are listed together.** A length refusal and a figure refusal can both be answered by dropping the build, so riffle may fix one by undoing the other. The list shows both; it does not say how they interact.
+- **The rules are the checks' own rules, written once by hand.** A test fails when a check has no line or a line names a check that is gone. It cannot tell whether a line still says what its check does.
+- **A reply that fails cheap checks now also gets the second read**, so a reply refused for a link also costs a triage call.
+- **A post refused at a gate is not told its content problems.** They are found on its first try once the gate opens, together.
+
+**Tests.** 581 (+7):
+- `every problem named several`, `one`, `gate`, `reply` and `rules` (tests/send_checks/test_a_post_with_several_problems_is_told_them_all.py):
+  - a post with four problems gets one refusal naming all four;
+  - a post too long and nothing else gets the old refusal;
+  - a closed cooldown stops at once, as cooldown (before, the same post was refused for its length);
+  - a reply with an unread link and a misreading gets both;
+  - the rules are in the prompt.
+  - On the code before this batch, `several` and `reply` name one problem each.
+- `earlier refusals stored` seeds a refusal row from `outgoing.attach` itself. On the code before, its file is shown as "nothing appended".
+- `every check has its rule` (tests/prompt/test_every_check_a_post_can_fail_has_its_rule_in_the_prompt.py) reads cycle.py and `check_all` for every outcome a post or reply can be refused with: 27 outcomes, 17 rule lines, none uncovered or stale.
+- Changed outputs, all explained:
+  - `too long for its appendices real` (the 12-14 post) is now also told of 10 figures. They are from threads riffle had read, which the test's database lacks.
+  - `dense prompt refitted no-measure` sizes its stand-in window with the rules counted, as batch 51 did with the system prompt. Without that it fitted at once and tested nothing.

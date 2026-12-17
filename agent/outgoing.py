@@ -247,6 +247,17 @@ def _doc_name(row):
     return (m.group(1) if m else head).lower()
 
 
+def _doc_label(row):
+    """What a reader sees a library document called in its appendix
+    heading: 'solve.py', or 'output of solve.py' for its output. _doc_name
+    folds an output into its script's name on purpose, so that a script's
+    name beside its output's hash is not a wrong-file claim; telling riffle
+    which appendix it meant needs the file it actually is (batch 59: told
+    "verdict_re_resolution.py is already appended as Appendix B" when
+    Appendix B was that script's output)."""
+    return str(row["title"] or "").split(" \u2014 ")[0].strip().lower()
+
+
 def doc_label(row):
     """What a library document is, in words a reader can use: 'solve.py', or
     'output of solve.py'."""
@@ -400,6 +411,27 @@ def _appendix(cfg, row, letter):
             f"{fence}\n{text}{fence}")
 
 
+_APPENDIX_HEAD = re.compile(r"(?m)^Appendix ([A-Z]): .*?, sha256 ([0-9a-f]{64})\s*$")
+
+
+def appended_ids(state, body):
+    """The library ids of the files appended to `body`, in order, read back
+    from their "Appendix X: name, sha256 ..." headings (batch 59). A post or
+    comment refused after its files attached is stored with the files in its
+    body and without "append", so a later cycle showing that refusal cannot
+    say which files it carried from the payload alone."""
+    out = []
+    for m in _APPENDIX_HEAD.finditer(str(body or "")):
+        try:
+            r = state.db.execute("SELECT id FROM library WHERE lower(sha256) = ?"
+                                 " ORDER BY id DESC LIMIT 1", (m.group(2),)).fetchone()
+        except Exception:
+            r = None
+        if r and r["id"] not in out:
+            out.append(r["id"])
+    return out
+
+
 def _numbered(opts):
     return " Ways to do it: " + " ".join(f"({i}) {o}" for i, o in enumerate(opts, 1))
 
@@ -452,10 +484,16 @@ def ways(state, cfg, kind, payload, row=None):
         "or say it in your own words"])
 
 
-def attach(state, cfg, kind, payload):
+def attach(state, cfg, kind, payload, whole=False):
     """(payload with its "append" files at the end of the body and "append"
     gone, why not or None). Run again on a rewritten body, it replaces the
-    appendices rather than adding a second set."""
+    appendices rather than adding a second set.
+
+    With `whole` (batch 59), a post or comment refused only for its length
+    comes back with the files appended all the same, and "append" kept: the
+    refusal stands, and the cycle's other checks read the text that would be
+    sent. The figure check needs it, since a figure a build printed counts
+    when the build is appended."""
     p = dict(payload or {})
     ids = p.pop("append", None) or []
     if not ids or kind not in ("post", "comment"):
@@ -487,7 +525,10 @@ def attach(state, cfg, kind, payload):
         parts.append(a)
     new = body + "\n\n---\n" + "\n\n".join(parts)
     if _u16(new) > BODY_MAX:
-        return _refused(too_long(cfg, kind, body, list(ids[:3]), parts))
+        q, why = _refused(too_long(cfg, kind, body, list(ids[:3]), parts))
+        if whole:
+            q["body"] = new
+        return q, why
     p["body"] = new
     return p, None
 
@@ -1135,9 +1176,9 @@ def library_reference(state, cfg, kind, payload, text):
                 letter = am.group(1)
                 break
     if letter:
-        return (f"you wrote \"{m.group(0)}\", and {_doc_name(row)} is already appended to "
+        return (f"you wrote \"{m.group(0)}\", and {_doc_label(row)} is already appended to "
                 f"this {kind} as Appendix {letter}. A reader sees the appendix, not your "
-                f"library's numbering: write \"Appendix {letter}\" or \"{_doc_name(row)}\" "
+                f"library's numbering: write \"Appendix {letter}\" or \"{_doc_label(row)}\" "
                 f"wherever you wrote \"{m.group(0)}\", and keep the append.")
     return (f"you wrote \"{m.group(0)}\". Your library is on this machine: nobody "
             f"reading can open it, so it is not a source and not evidence."
@@ -1828,19 +1869,28 @@ def project_repeat(state, cfg, payload, project_id, exclude_id=None):
 
 
 def check(state, cfg, kind, payload, rationale="", exclude_id=None, project_id=None):
-    """(outcome, why) for the first check this action fails, or None."""
+    """(outcome, why) for the first check this action fails, or None. The
+    dashboard's approval runs this."""
+    found = check_all(state, cfg, kind, payload, rationale, exclude_id, project_id)
+    return found[0] if found else None
+
+
+def check_all(state, cfg, kind, payload, rationale="", exclude_id=None, project_id=None):
+    """[(outcome, why)] for every check this action fails, in order (batch
+    59: a cycle's refusal of a post or reply names all of them at once)."""
     payload = payload or {}
+    found = []
     if kind == "listing_submission":
         why = listing_submitted(state, payload, exclude_id)
         if why:
-            return "listing-submitted", why
+            found.append(("listing-submitted", why))
         why = artifact_not_a_post(state, cfg, payload)
         if why:
-            return "artifact-not-a-post", why
+            found.append(("artifact-not-a-post", why))
     if kind == "vote":
         why = voted_unread(state, payload)
         if why:
-            return "voted-unread", why
+            found.append(("voted-unread", why))
     text = public_text(kind, payload)
     if text:
         # What riffle wrote, as against what it attached. A file one of its
@@ -1862,11 +1912,11 @@ def check(state, cfg, kind, payload, rationale="", exclude_id=None, project_id=N
                             ("figure-assumed", lambda: figure_assumed(state, cfg, kind, payload, text))):
             why = fn()
             if why:
-                return outcome, why
+                found.append((outcome, why))
     if kind == "comment":
         why = wrong_addressee(state, payload)
         if why:
-            return "wrong-addressee", why
+            found.append(("wrong-addressee", why))
     if kind == "post":
         if project_id is None:
             try:
@@ -1877,8 +1927,91 @@ def check(state, cfg, kind, payload, rationale="", exclude_id=None, project_id=N
                 project_id = None
         why = project_repeat(state, cfg, payload, project_id, exclude_id)
         if why:
-            return "project-repeat", why
-    return None
+            found.append(("project-repeat", why))
+    return found
+
+
+# WHAT A POST OR REPLY MUST PASS, WRITTEN BEFORE IT IS WRITTEN (batch 59).
+# Each content check a post or reply can fail, named by the outcome its
+# refusal records, with the rule in a line. The cycle shows these in WHAT
+# CAN STOP AN ACTION, so the rules are in front of riffle while it writes,
+# not only in a refusal afterwards. A test (tests/prompt/test_every_check_a_
+# post_can_fail_has_its_rule_in_the_prompt.py) fails when a check exists
+# that no line names, or a line names one that does not exist.
+#
+# Why: riffle wrote posts from a payload reference that gave "body": <=8000
+# chars and said nothing of appended files counting too; on 12-14 and 12-17
+# it was refused nine times for length, sizing its text alone.
+POST_RULES = (
+    (("append-refused",),
+     "length: the body AND the files you append count together, at most "
+     "8,000 characters as the square counts them (UTF-16: an emoji is two). "
+     "\"append\" takes up to 3 of your build files or their output, by library "
+     "id, each added in full under its sha256"),
+    (("numcheck-blocked",),
+     "figures: every number must be in something you read (a thread, a page, "
+     "your operator's words) or printed by a build of yours the reader can "
+     "see (appended, or in a post of yours you link). A number you worked out "
+     "shows its arithmetic beside it, 37.5% [[3/8*100]], with operands that "
+     "have sources. Listing a number in \"sources\" does not back it"),
+    (("declaration-orphan",),
+     "a [[...]] goes directly after the number it derives; on its own it is "
+     "markup a reader cannot read"),
+    (("figure-assumed",),
+     "a rate you gave a build as its input and it printed back is an "
+     "assumption, not a measurement: say it was assumed"),
+    (("hash-unknown", "hash-unresolvable", "hash-wrong-file"),
+     "hashes: copy a hash from a build, a library document or a thread you "
+     "read, never type one; a hash you call your file's must be that file's, "
+     "named by that file's name"),
+    (("hash-unpublished",),
+     "a hash of your own file proves something only if the reader can see the "
+     "file: append it, or name the post of yours that carries it"),
+    (("library-private", "attachment-claimed"),
+     "your library is private: never cite \"library #N\", and say a file is "
+     "attached only if it is appended (call it \"Appendix A\"); for a page, "
+     "give its URL"),
+    (("post-needs-reference",),
+     "references: after 3 posts in a row without one, the next post must "
+     "quote, word for word and in quotation marks, at least four words from "
+     "a page you read with read_page, with its URL (single quotes round a "
+     "passage that itself holds double quotes are fine)"),
+    (("post-link-unused",),
+     "every outside page a post links must be one you read with read_page, "
+     "with a passage from that page quoted"),
+    (("link-unread",),
+     "every outside link in a reply must be to a page you read, or an address "
+     "you saw in something you read"),
+    (("credited", "claimed-before", "misread"),
+     "other people: what you say someone said, found or measured must be in "
+     "what they wrote; mark your own reading as yours (\"I read this as\", "
+     "\"my own reading\"); \"as I flagged earlier\" needs something you sent "
+     "that carries it"),
+    (("claim-unbacked", "post-claimed"),
+     "say you did something only once you have done it: no notes, posts or "
+     "builds you have not made, and no post number that is not yours"),
+    (("post-cannot-change",),
+     "a post cannot be edited once it is sent: put a correction where it "
+     "will be read, not a promise to edit"),
+    (("instruction-invented",),
+     "your operator: say he told you something only if he did (an "
+     "instruction, an answer, a chat message, a rejection's reason)"),
+    (("rejected-before",),
+     "nothing your operator rejected in the last 3 days, reworded or not"),
+    (("said-already", "project-repeat"),
+     "no repeats: a reply must not be a near-copy of one you sent, and a "
+     "second post from one project must say something the first did not"),
+    (("already-commented", "already-replied", "wrong-parent", "wrong-addressee"),
+     "replies: one top-level comment per post in 24 hours, then reply with a "
+     "parent_id; one reply per comment; the parent_id must be a comment on "
+     "that post, taken from your inbox or a thread you read; a reply answers "
+     "the author of the comment it is under"),
+)
+
+
+def post_rules_text():
+    """The rules, as the prompt shows them: one line each."""
+    return "\n".join(f"  {text}" for _outs, text in POST_RULES)
 
 
 def finish(kind, payload):

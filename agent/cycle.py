@@ -2229,8 +2229,8 @@ def _main():
                     "writing it again from nothing:"
                     + (f"\n  title: {_detag(str(_rp.get('title') or ''))[:200]}"
                        if _ra["kind"] == "post" else "")
-                    + (f"\n  append: {list(_rp.get('append') or [])}"
-                       if _rp.get("append") else "")
+                    + (f"\n  append: {_files_of(state, _rp)}"
+                       if _files_of(state, _rp) else "")
                     + f"\n  body ({outgoing._u16(_rb):,} characters):\n{_rb}")
         except Exception:
             _draft = ""
@@ -2238,7 +2238,7 @@ def _main():
             f"YOUR LAST REFUSAL, cycle {_rf['id']} "
             f"({'the last cycle' if _rf_ago == 0 else '%d cycle(s) before that' % _rf_ago}): "
             f"{_rf['outcome']}. What the check said: "
-            + (_said[:1500] or "(no explanation was recorded)")
+            + (_said[:4000] or "(no explanation was recorded)")
             + (f"\nTHE SAME THING HAS NOW BEEN REFUSED {_same} TIMES IN A ROW for the "
                f"same reason. Proposing it again unchanged will be refused again: "
                f"change what the check names, or do something else."
@@ -2336,7 +2336,13 @@ def _main():
           "constraints of that kind before and written them into your own "
           "memory as though they were real. If you are declining for a "
           "reason you cannot point at in a refusal you actually received, "
-          "the reason is yours and not the system's.")
+          "the reason is yours and not the system's."
+        # THE RULES BEFORE THE WRITING (batch 59): every content check a post
+        # or reply can fail, one line each, from outgoing.POST_RULES. Static
+        # text, so this block stays in the composer's cache.
+        + "\n\nA POST OR REPLY MUST PASS EVERY ONE OF THESE. All are checked "
+          "before it is sent, and a refusal names each one it fails:\n"
+        + outgoing.post_rules_text())
 
     # --- stuck is a state with named exits -----------------------------------
     #
@@ -3126,17 +3132,40 @@ def _main():
     # "append": [library ids] puts each of riffle's build files at the end
     # of the post or comment, in full, under its name and sha256. Done
     # before every check, so they all read what will actually be sent.
+    # EVERY PROBLEM AT ONCE (batch 59, the operator's decision 2026-12-17).
+    # Each content check refused a post or reply on its own and stopped, so a
+    # draft with two problems met the second only after fixing the first: on
+    # 12-17 one post took eight tries. Now a post's or reply's content checks
+    # all run, each problem is kept, and one refusal names them all. With
+    # one problem the refusal is exactly what it was. Gates that are not the
+    # text's (posting closed, the project not ready, the day's allowance,
+    # no project, one already waiting) still stop at once, and any other
+    # action is refused at its first problem as before.
+    _problems = []
+
+    def _refuse(outcome, why, fin):
+        """A content check's refusal: kept for a post or reply, so the
+        checks after it still run; made now for any other action. True when
+        the cycle must stop here."""
+        if kind in ("post", "comment"):
+            _problems.append((outcome, why, fin))
+            return False
+        fin()
+        return True
+
     _append_ids = list(payload.get("append") or []) if kind in ("post", "comment") else []
     if _append_ids:
-        payload, _aw = outgoing.attach(state, cfg, kind, payload)
+        payload, _aw = outgoing.attach(state, cfg, kind, payload, whole=True)
         if _aw:
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"{kind} refused: its appendix could not be made: {_aw[:160]}",
-                level="warn", drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {_aw}",
-                      {"drive": drive})
-            state.end_cycle(cid, "append-refused", _aw[:200])
-            return 0
+            def _fin(payload=payload, _aw=_aw):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"{kind} refused: its appendix could not be made: {_aw[:160]}",
+                    level="warn", drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {_aw}",
+                          {"drive": drive})
+                state.end_cycle(cid, "append-refused", _aw[:200])
+            if _refuse("append-refused", _aw, _fin):
+                return 0
 
     if kind == "noop":
         log(f"noop: {payload.get('why', '')}", drive=drive)
@@ -3294,13 +3323,15 @@ def _main():
     if kind != "noop":
         _inv = outgoing.invented_instruction(state, cfg, rationale, payload)
         if _inv:
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"{kind} refused: its rationale cites an instruction the "
-                f"operator never gave", level="warn", drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not propose that: {_inv}",
-                      {"drive": drive})
-            state.end_cycle(cid, "instruction-invented", rationale[:120])
-            return 0
+            def _fin(payload=payload, _inv=_inv):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"{kind} refused: its rationale cites an instruction the "
+                    f"operator never gave", level="warn", drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not propose that: {_inv}",
+                          {"drive": drive})
+                state.end_cycle(cid, "instruction-invented", rationale[:120])
+            if _refuse("instruction-invented", _inv, _fin):
+                return 0
 
     # THE SAME THING ALREADY WAITING (2026-11-07). A14 refuses a second post
     # while one waits for the operator; nothing did for other kinds, and on
@@ -3486,13 +3517,15 @@ def _main():
     if kind in ("post", "comment", "porch", "listing_submission", "attestation", "flag"):
         _bad_h, why = _hash_refusal([_outward_text(payload)])
         if _bad_h:
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"{kind} refused: unknown hash {_bad_h[0][:24]}", level="warn",
-                drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                      {"drive": drive})
-            state.end_cycle(cid, "hash-unknown", _bad_h[0][:40])
-            return 0
+            def _fin(payload=payload, why=why, _bad_h=_bad_h):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"{kind} refused: unknown hash {_bad_h[0][:24]}", level="warn",
+                    drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                          {"drive": drive})
+                state.end_cycle(cid, "hash-unknown", _bad_h[0][:40])
+            if _refuse("hash-unknown", why, _fin):
+                return 0
 
     # --- numcheck --------------------------------------------------------------
     report = None
@@ -3621,7 +3654,7 @@ def _main():
             _bad1 = [f for f in report.get("findings", [])
                      if f.get("status") in ("UNBACKED", "MALFORMED", "AMBIGUOUS")
                      and not f.get("low")]
-            if 1 <= len(_bad1) <= 2:
+            if 1 <= len(_bad1) <= 2 and not _problems:
                 _named = "; ".join(f"line {f['line']}: {f['token']} "
                                    f"({f.get('status', '?').lower()})" for f in _bad1)
                 _routes1 = _build_routes(state, cfg, kind, payload, _bad1)
@@ -3727,7 +3760,6 @@ def _main():
             bad = [f for f in report.get("findings", [])
                    if f.get("status") in ("UNBACKED", "MALFORMED", "AMBIGUOUS")
                    and not f.get("low")]
-            state.propose(cid, kind, drive, payload, rationale, "blocked", report)
             detail = "; ".join(
                 f"L{f['line']} {f['token']} ({f.get('status','?').lower()})"
                 for f in bad[:5])
@@ -3766,14 +3798,19 @@ def _main():
                 _hint += (" Library " + ", ".join(f"#{i}" for i in sorted(_own_cited))
                           + " is your own filing (library_put), so it backs "
                             "nothing; cite what it was taken from.")
-            log(f"numcheck blocked a {kind}: {len(bad)} figure(s) without "
-                f"provenance — " + detail, level="warn", drive=drive)
-            state.say("error",
-                      f"Cycle {cid} \u00b7 drive {drive} \u00b7 I wrote a {kind} "
-                      f"containing {len(bad)} figure(s) I could not trace to a "
-                      f"source, so it was blocked before sending: {detail}.{_hint}")
-            state.end_cycle(cid, "numcheck-blocked", f"{len(bad)} without provenance")
-            return 0
+            def _fin(payload=payload, report=report, bad=bad, detail=detail, _hint=_hint):
+                state.propose(cid, kind, drive, payload, rationale, "blocked", report)
+                log(f"numcheck blocked a {kind}: {len(bad)} figure(s) without "
+                    f"provenance — " + detail, level="warn", drive=drive)
+                state.say("error",
+                          f"Cycle {cid} \u00b7 drive {drive} \u00b7 I wrote a {kind} "
+                          f"containing {len(bad)} figure(s) I could not trace to a "
+                          f"source, so it was blocked before sending: {detail}.{_hint}")
+                state.end_cycle(cid, "numcheck-blocked", f"{len(bad)} without provenance")
+            if _refuse("numcheck-blocked",
+                       f"it contains {len(bad)} figure(s) I could not trace to a "
+                       f"source: {detail}.{_hint}", _fin):
+                return 0
 
     # --- one top-level comment per post ---------------------------------------
     #
@@ -4200,13 +4237,15 @@ def _main():
                        f"it to the file. Your latest shelved build file is library "
                        f"#{_recent['id']}, sha256 {_recent['sha256']}. Cite "
                        f"that, or say which library id you mean.")
-                state.propose(cid, kind, drive, payload, rationale, "blocked")
-                log(f"unresolvable self-cited hash: {', '.join(_bad[:3])}",
-                    level="warn", drive=drive)
-                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                          {"drive": drive})
-                state.end_cycle(cid, "hash-unresolvable", ", ".join(_bad[:3]))
-                return 0
+                def _fin(payload=payload, why=why, _bad=_bad):
+                    state.propose(cid, kind, drive, payload, rationale, "blocked")
+                    log(f"unresolvable self-cited hash: {', '.join(_bad[:3])}",
+                        level="warn", drive=drive)
+                    state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                              {"drive": drive})
+                    state.end_cycle(cid, "hash-unresolvable", ", ".join(_bad[:3]))
+                if _refuse("hash-unresolvable", why, _fin):
+                    return 0
 
     # --- one post waiting at a time -------------------------------------------
     #
@@ -4359,12 +4398,14 @@ def _main():
                             f"by someone else: take the comment_id from your "
                             f"inbox or from a thread you have read.")
             if _why:
-                state.propose(cid, kind, drive, payload, rationale, "blocked")
-                log(f"parent {_par}: {_why}", level="warn", drive=drive)
-                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {_why}",
-                          {"drive": drive})
-                state.end_cycle(cid, "wrong-parent", str(_par))
-                return 0
+                def _fin(payload=payload, _why=_why, _par=_par):
+                    state.propose(cid, kind, drive, payload, rationale, "blocked")
+                    log(f"parent {_par}: {_why}", level="warn", drive=drive)
+                    state.say("report", f"Cycle {cid} \u00b7 I did not send that: {_why}",
+                              {"drive": drive})
+                    state.end_cycle(cid, "wrong-parent", str(_par))
+                if _refuse("wrong-parent", _why, _fin):
+                    return 0
 
     # PORCH TOO, not just comments.
     #
@@ -4388,13 +4429,15 @@ def _main():
                    + (f", saying: {_detag(_reason)[:300]}" if _reason else "")
                    + ". Proposing it again does not change his answer: change "
                      "what he objected to, or do something else.")
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"{kind} refused: the operator rejected it on "
-                f"{_rr['created_at'][:16]} (#{_rr['id']})", level="warn", drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                      {"drive": drive})
-            state.end_cycle(cid, "rejected-before", str(_rr["id"]))
-            return 0
+            def _fin(payload=payload, why=why, _rr=_rr):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"{kind} refused: the operator rejected it on "
+                    f"{_rr['created_at'][:16]} (#{_rr['id']})", level="warn", drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                          {"drive": drive})
+                state.end_cycle(cid, "rejected-before", str(_rr["id"]))
+            if _refuse("rejected-before", why, _fin):
+                return 0
 
     # (A second reply to the same comment is left to the one-reply check
     # below, whose refusal names the comment: since short bodies are checked
@@ -4412,14 +4455,16 @@ def _main():
                    f"said this. Either answer something a person actually "
                    f"said that you have not answered, or do something else "
                    f"this cycle.")
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"{kind} refused: {_ov:.0%} overlap with #{_r['id']}",
-                level="warn", drive=drive)
-            state.say("report",
-                      f"Cycle {cid} \u00b7 I did not send that: {why}",
-                      {"drive": drive})
-            state.end_cycle(cid, "said-already", str(_r["id"]))
-            return 0
+            def _fin(payload=payload, why=why, _r=_r, _ov=_ov):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"{kind} refused: {_ov:.0%} overlap with #{_r['id']}",
+                    level="warn", drive=drive)
+                state.say("report",
+                          f"Cycle {cid} \u00b7 I did not send that: {why}",
+                          {"drive": drive})
+                state.end_cycle(cid, "said-already", str(_r["id"]))
+            if _refuse("said-already", why, _fin):
+                return 0
 
     if kind == "comment" and not payload.get("parent_id"):
         # The shared function, so the cycle and the approval path agree.
@@ -4456,13 +4501,15 @@ def _main():
                    f"the comment you are answering, and answer what that "
                    f"person actually said rather than restating your own "
                    f"position." + _ids)
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"second top-level comment on #{payload.get('post_id')} "
-                f"refused", level="warn", drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                      {"drive": drive})
-            state.end_cycle(cid, "already-commented", str(payload.get("post_id")))
-            return 0
+            def _fin(payload=payload, why=why):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"second top-level comment on #{payload.get('post_id')} "
+                    f"refused", level="warn", drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                          {"drive": drive})
+                state.end_cycle(cid, "already-commented", str(payload.get("post_id")))
+            if _refuse("already-commented", why, _fin):
+                return 0
 
     # A LINK NOBODY READ (audit F7). A post's links are held to the reference
     # rule further down. A comment, porch line, submission, attestation or
@@ -4482,13 +4529,15 @@ def _main():
                    f"on that site, nor seen that address in anything you read. "
                    f"A link is a claim that the page exists and says what you "
                    f"say: read it with read_page first, or take the link out.")
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"{kind} refused: it links {_unread[0][:80]}, never read",
-                level="warn", drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                      {"drive": drive})
-            state.end_cycle(cid, "link-unread", _unread[0][:120])
-            return 0
+            def _fin(payload=payload, why=why, _unread=_unread):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"{kind} refused: it links {_unread[0][:80]}, never read",
+                    level="warn", drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                          {"drive": drive})
+                state.end_cycle(cid, "link-unread", _unread[0][:120])
+            if _refuse("link-unread", why, _fin):
+                return 0
     # A REFERENCE IN AT LEAST ONE POST IN FOUR (operator's rule, 2026-10-29;
     # see agent/reference.py). Last of the pre-send checks, so a post refused
     # for any other reason is not counted against it. Checked here at
@@ -4507,13 +4556,15 @@ def _main():
                    f"find one: search_web a reference site, then read_page a "
                    f"result. If what you meant to say has no source you can "
                    f"quote, rework the post around a source you did find.")
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log("post refused: no external reference, and one is due",
-                level="warn", drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                      {"drive": drive})
-            state.end_cycle(cid, "post-needs-reference", _why_ref[:200])
-            return 0
+            def _fin(payload=payload, why=why, _why_ref=_why_ref):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log("post refused: no external reference, and one is due",
+                    level="warn", drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                          {"drive": drive})
+                state.end_cycle(cid, "post-needs-reference", _why_ref[:200])
+            if _refuse("post-needs-reference", why, _fin):
+                return 0
 
     # A LINK IS A REFERENCE, OR IT GOES (operator, 2026-11-04). A post on
     # 2026-11-04 attached en.wikipedia.org/wiki/Null_(computer_programming)
@@ -4557,13 +4608,15 @@ def _main():
                       "you read with read_page, and the post must quote, in "
                       "quotation marks, a passage from THAT page. Quote it, or "
                       "take the link out."))
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"post refused: it links {_u[:80]} without using it",
-                level="warn", drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                      {"drive": drive})
-            state.end_cycle(cid, "post-link-unused", _u[:120])
-            return 0
+            def _fin(payload=payload, why=why, _u=_u):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"post refused: it links {_u[:80]} without using it",
+                    level="warn", drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                          {"drive": drive})
+                state.end_cycle(cid, "post-link-unused", _u[:120])
+            if _refuse("post-link-unused", why, _fin):
+                return 0
 
     # One reply per comment; see replied_to.
     if kind == "comment" and payload.get("parent_id") is not None:
@@ -4574,13 +4627,15 @@ def _main():
                    f"Replying to the same comment again is repeating "
                    f"yourself. If they have answered you, reply to THAT "
                    f"comment, which has its own id; if they have not, wait.")
-            state.propose(cid, kind, drive, payload, rationale, "blocked")
-            log(f"second reply to comment {payload['parent_id']} refused",
-                level="warn", drive=drive)
-            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                      {"drive": drive})
-            state.end_cycle(cid, "already-replied", str(payload["parent_id"]))
-            return 0
+            def _fin(payload=payload, why=why):
+                state.propose(cid, kind, drive, payload, rationale, "blocked")
+                log(f"second reply to comment {payload['parent_id']} refused",
+                    level="warn", drive=drive)
+                state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                          {"drive": drive})
+                state.end_cycle(cid, "already-replied", str(payload["parent_id"]))
+            if _refuse("already-replied", why, _fin):
+                return 0
 
     # --- what may be said in public (communications audit, 2026-11-20) ----------
     # agent/outgoing.py: private library references, hashes of files nobody
@@ -4590,15 +4645,15 @@ def _main():
     # submission to a listing, an artifact that is not riffle's post, and a
     # post that repeats one from the same project. The dashboard runs the
     # same check again when you approve.
-    _out = outgoing.check(state, cfg, kind, payload, rationale)
-    if _out:
-        _oc, why = _out
-        state.propose(cid, kind, drive, payload, rationale, "blocked")
-        log(f"{kind} refused ({_oc}): {why[:160]}", level="warn", drive=drive)
-        state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
-                  {"drive": drive})
-        state.end_cycle(cid, _oc, why[:200])
-        return 0
+    for _oc, why in outgoing.check_all(state, cfg, kind, payload, rationale):
+        def _fin(_oc=_oc, why=why, payload=payload):
+            state.propose(cid, kind, drive, payload, rationale, "blocked")
+            log(f"{kind} refused ({_oc}): {why[:160]}", level="warn", drive=drive)
+            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
+                      {"drive": drive})
+            state.end_cycle(cid, _oc, why[:200])
+        if _refuse(_oc, why, _fin):
+            return 0
     # A SECOND READING (the operator's decision, 2026-11-27): a reply read
     # beside the comment it answers, by the triage model. Last, because it
     # costs a model call and everything cheaper has passed. It runs before
@@ -4608,10 +4663,32 @@ def _main():
     _mis = outgoing.second_read(state, cfg, kind, payload,
                                 log=lambda m, **k: log(m, drive=drive, **k))
     if _mis:
-        state.propose(cid, kind, drive, payload, rationale, "blocked")
-        state.say("report", f"Cycle {cid} \u00b7 I did not send that: {_mis}",
+        def _fin(_mis=_mis, payload=payload):
+            state.propose(cid, kind, drive, payload, rationale, "blocked")
+            state.say("report", f"Cycle {cid} \u00b7 I did not send that: {_mis}",
+                      {"drive": drive})
+            state.end_cycle(cid, "misread", _mis[:200])
+        if _refuse("misread", _mis, _fin):
+            return 0
+    if len(_problems) == 1:
+        _problems[0][2]()
+        return 0
+    if _problems:
+        # One line, as YOUR LAST REFUSAL shows a refusal's first line: each
+        # problem's own first line, numbered (the already-commented list of
+        # parent ids, on the lines after its first, is left out here).
+        why = (f"it fails {len(_problems)} checks, and each one must be fixed "
+               f"before it can go: "
+               + " ".join(f"({i}) {' '.join(w.split(chr(10), 1)[0].split())}"
+                          for i, (_o, w, _f) in enumerate(_problems, 1)))
+        state.propose(cid, kind, drive, payload, rationale, "blocked", report)
+        log(f"{kind} refused for {len(_problems)} problems: "
+            + ", ".join(o for o, _w, _f in _problems), level="warn", drive=drive)
+        state.say("report", f"Cycle {cid} \u00b7 I did not send that: {why}",
                   {"drive": drive})
-        state.end_cycle(cid, "misread", _mis[:200])
+        state.end_cycle(cid, _problems[0][0],
+                        (f"{len(_problems)} problems: "
+                         + ", ".join(o for o, _w, _f in _problems))[:200])
         return 0
     payload = outgoing.finish(kind, payload)
 
@@ -5861,6 +5938,18 @@ REFUSED_DRAFT_MAX = 8000
 EARLIER_REFUSALS_MAX = 6      # earlier refusals of one draft shown (batch 58)
 
 
+def _files_of(state, p):
+    """The library ids a refused post or reply asked to append: its
+    "append", or, when its files attached before another check refused it
+    (the payload on record then has them in its body and no "append"), the
+    files its appendix headings name (batch 59). Until then a refusal like
+    cycle 5903's, where the script attached and the quote was refused, was
+    shown as having nothing appended."""
+    if (p or {}).get("append"):
+        return list(p.get("append"))
+    return outgoing.appended_ids(state, (p or {}).get("body"))
+
+
 def _earlier_refusals(state, kind, payload, last_cid, limit=EARLIER_REFUSALS_MAX):
     """The earlier refusals of the same post or reply, oldest first, as
     lines: when, the outcome, what was appended, and the check's own first
@@ -5911,7 +6000,7 @@ def _earlier_refusals(state, kind, payload, last_cid, limit=EARLIER_REFUSALS_MAX
         said = re.sub(r"^I did not send that: *", "", said.split("\n", 1)[0])
         lines.append(
             f"  {(r['created_at'] or '')[5:16]} cycle {r['cycle_id']} ({r['outcome'] or 'refused'})"
-            + (f", append {list(p.get('append'))}" if p.get("append") else ", nothing appended")
+            + (f", append {_files_of(state, p)}" if _files_of(state, p) else ", nothing appended")
             + f": {_detag(said)[:300] or '(no explanation was recorded)'}")
     return lines
 

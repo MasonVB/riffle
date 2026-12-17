@@ -377,13 +377,15 @@ TEMPLATE_TOKENS = 96     # chat-template wrapping: system plus four user message
 # (cycle.REFUSED_DRAFT_MAX, 8,000) with its longer reason (1,500, was 600)
 # and its labels, ~9,200 more; since batch 58 the earlier refusals of the
 # same draft (cycle.EARLIER_REFUSALS_MAX, 6 lines of up to ~380, and a
-# header), ~2,450 more.
-TAIL_WORST = 16500
+# header), ~2,450 more; since batch 59 a refusal naming every problem a
+# post or reply has, shown up to 4,000 (was 1,500), ~2,500 more.
+TAIL_WORST = 19000
 # The protected blocks at their largest together (H6): what can stop an
-# action ~1,760, the API fields ~650, the inbox up to ~4,800, the next step
+# action ~1,760 (and since batch 59 the rules a post or reply must pass,
+# ~2,900 more), the API fields ~650, the inbox up to ~4,800, the next step
 # ~350, the reference notice ~600, an operator instruction and the waiting
 # list. They are never cut, so the room must hold them all.
-PROTECTED_WORST = 9500
+PROTECTED_WORST = 12400
 # The cycle's budget arithmetic, as code with comments, strings and
 # whitespace removed. If any is gone, this gate's model of the prompt is out
 # of date and its answer means nothing. Since H6 (2026-10-30) everything,
