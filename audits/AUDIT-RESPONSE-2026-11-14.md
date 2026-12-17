@@ -1957,3 +1957,29 @@ What is read fresh every cycle is what riffle said last cycle, the board and the
 **Tests.** 565 (+4):
 - `swap traffic in the report` (tests/dashboard/test_the_status_report_counts_swap_written_and_warns_when_it_is_heavy.py) is new. Its cases are heavy (the box's measured rate, with a reboot halfway), light, and old samples without the counters.
 - `link in an appended file link-in-file`, `url-in-file` and `post-file` are new modes of the batch 53 test. Run against the code before this batch, the first and last reproduce the box's two refusals word for word.
+
+## 62. Addendum, batch 56 (2026-12-17): flash attention on, said so; what sets a cycle's prompt time
+
+**Measured.** After batch 55 the 4-bit without repacking read prompts at 8.1–8.7 tokens/s in live cycles (median about 8.3) and wrote at 2.93–3.12. With repacking it had read 9.1 and written 3.17; the 3-bit read 10.9 and wrote 3.43. The operator ran llama-bench on the box under the cycle lock, with the 4-bit, `--repack 0` and 6 threads:
+
+| Test | tokens/s |
+|---|---|
+| 2,048 tokens, empty context, `--ubatch-size` 512 | 14.21 |
+| the same, `--ubatch-size` 1024 | 14.58 |
+| the same, `--ubatch-size` 2048 | 14.48 |
+| 2,048 tokens after 16,000 of context, flash attention on | 10.25 |
+| the same, flash attention off | 9.19 |
+
+The chunk size does not limit prompt reading; the depth does. A cycle reads its ~12,000 fresh tokens at positions ~11,800 to ~24,000, after what the cache holds, and each token there attends over all before it. Batch 55 found that the cache resumes as late as the prompt allows. The prompt time is therefore what a prompt of this length costs on this processor, and only a shorter prompt would cut it. The operator keeps the prompt whole.
+
+**The change.**
+- **`systemd/llama-composer.service`:** `--flash-attn on`. Unset, llama.cpp chose "auto", and nothing showed which way it went. If it was off, prompt reading at depth gains about 11%; if on, nothing changes.
+- **`agent/figures.py`:** the report's unit lines show `--flash-attn` and the `--no-repack` switch. Before, neither showed, so the report could not say whether the running composer had them.
+- **README:** the benchmark is recorded in the model table.
+
+**Not done, and limits.**
+- **Which way "auto" went is not known,** so the gain may be nothing. The next status report's read speed says.
+- **The batch 54 claim that bigger chunks might speed prompt reading was wrong:** 14.2 against 14.5.
+- **llama-bench restores a saved context only between tests with the same flash-attention setting.** Its "incompatible V transposition" message in the run above is that, not a fault, and it filled the context again.
+
+**Tests.** 566 (+1): `composer settings in the report` (tests/dashboard/test_the_report_shows_the_composer_settings_that_set_its_speed.py) is new. It reads the repository unit, a plain unit, and one that names both settings only in a comment.

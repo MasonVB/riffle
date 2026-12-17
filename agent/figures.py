@@ -249,10 +249,15 @@ def _unit_flags(path):
     text = " ".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
     out = {}
     for flag in ("ctx-size", "checkpoint-min-step", "ctx-checkpoints", "cache-ram",
-                 "threads", "batch-size", "ubatch-size", "parallel", "cache-reuse"):
+                 "threads", "batch-size", "ubatch-size", "parallel", "cache-reuse",
+                 "flash-attn"):
         m = re.search(r"--" + flag + r"[\s=]+(\S+)", text)
         if m:
             out[flag] = m.group(1)
+    # Switches, which take no value (batch 56): shown by name when present.
+    for flag in ("no-repack",):
+        if re.search(r"--" + flag + r"(?=\s|$)", text):
+            out[flag] = ""
     return out
 
 
@@ -369,10 +374,10 @@ def report(state, cfg):
         for path in ("/etc/systemd/system/llama-composer.service",):
             f = _unit_flags(path)
             if f:
-                say("  installed unit: " + ", ".join(f"--{k} {v}" for k, v in f.items()))
+                say("  installed unit: " + ", ".join(f"--{k} {v}".rstrip() for k, v in f.items()))
         f = _unit_flags(os.path.join(here, "systemd", "llama-composer.service"))
         if f:
-            say("  repository unit: " + ", ".join(f"--{k} {v}" for k, v in f.items()))
+            say("  repository unit: " + ", ".join(f"--{k} {v}".rstrip() for k, v in f.items()))
         build = _unit_build("/etc/systemd/system/llama-composer.service")
         say(f"  llama.cpp at {_git_head(build)}"
             + (f" ({build})" if build != "/opt/llama.cpp" else "")

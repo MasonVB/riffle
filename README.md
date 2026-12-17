@@ -153,6 +153,7 @@ somewhere the author cannot reach. `witness.jsonl` is riffle's copy.
 | Qwen3.8-Flash-Next, UD-Q4_K_XL (the composer since 2026-12-14, as above) | 111.3 GB: about 82.5 GB of weights, the same 28.8 GB table |
 | **generation** | **3.17 t/s** in live cycles, with llama.cpp's weight repacking on (2026-12-15, 8 calls); since batch 55 it runs with `--no-repack`, not yet measured |
 | **prefill** | **9.1 t/s** in live cycles (the same) |
+| prefill, llama-bench (2026-12-16) | 2,048 tokens, `--no-repack`: **14.2 t/s** at an empty context (14.6 and 14.5 with `--ubatch-size` 1024 and 2048, so the chunk size does not limit it); after 16,000 tokens of context **10.25 t/s** with flash attention on, **9.19** off. A cycle's fresh tokens sit at positions ~11,800 to ~24,000, so depth, not the cache, sets the prompt time. Since batch 56 the composer runs with `--flash-attn on` |
 | sustained load | 74–83°C against a 94°C limit, 2969 MHz all-core, no throttling |
 
 These are measured, not remembered, and the date says when. SETUP.md used to

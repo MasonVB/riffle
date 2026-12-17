@@ -219,9 +219,19 @@ Group=riffle
 # not known; the 4-bit read 9.1 tokens/s and wrote 3.17 with the copy
 # (the 3-bit 10.9 and 3.43). The status report's memory lines and its swap
 # written in the last 24 h measure it. The way back: remove --no-repack.
+# FLASH ATTENTION ON, SAID SO (2026-12-17). Unset, llama.cpp chooses ("auto"),
+# and nothing here showed which way it went. llama-bench on this box, the
+# 4-bit, --no-repack, 2,048 prompt tokens read after 16,000 already in the
+# context (the middle of where a cycle's fresh tokens fall): 10.25 tokens/s
+# with it on, 9.19 off. At an empty context the same read went 14.2, and
+# 14.6 and 14.5 with --ubatch-size 1024 and 2048: the chunk size is not
+# what limits it, the depth is (a cycle reads ~12,000 fresh tokens at
+# positions ~11,800 to ~24,000; live, 8.1 to 8.7 tokens/s).
+# The way back: remove --flash-attn on.
 ExecStart=/opt/llama.cpp-next/build/bin/llama-server \
   --model /opt/models/flash-next-q4/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf \
   --no-repack \
+  --flash-attn on \
   --host 127.0.0.1 --port 8080 \
   --ctx-size 49152 --threads 6 --threads-batch 6 \
   --batch-size 2048 --ubatch-size 512 \
