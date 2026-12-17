@@ -2216,7 +2216,14 @@ def _main():
                 _where = (f"on post {_rp.get('post_id')}"
                           + (f", replying to c{_rp.get('parent_id')}" if _rp.get("parent_id") else "")
                           if _ra["kind"] == "comment" else "")
-                _draft = (
+                _earlier = _earlier_refusals(state, _ra["kind"], _rp, _rf["id"])
+                if _earlier:
+                    _draft = (
+                        f"\nEARLIER REFUSALS OF THIS SAME "
+                        f"{'POST' if _ra['kind'] == 'post' else 'REPLY'}, oldest first (the "
+                        f"one above is the latest). What you send has to pass every one of "
+                        f"these checks, not only the last:\n" + "\n".join(_earlier))
+                _draft += (
                     f"\nYOUR REFUSED {_ra['kind'].upper()}, as you wrote it"
                     + (f" {_where}" if _where else "") + ". Edit this rather than "
                     "writing it again from nothing:"
@@ -5851,6 +5858,62 @@ def _cycles_since_note(state, key):
 # A refused post's or comment's own text, shown in YOUR LAST REFUSAL (batch
 # 53): at most a whole body, which the square caps at 8,000.
 REFUSED_DRAFT_MAX = 8000
+EARLIER_REFUSALS_MAX = 6      # earlier refusals of one draft shown (batch 58)
+
+
+def _earlier_refusals(state, kind, payload, last_cid, limit=EARLIER_REFUSALS_MAX):
+    """The earlier refusals of the same post or reply, oldest first, as
+    lines: when, the outcome, what was appended, and the check's own first
+    line. For a post, every post refused since one last went out (posts are
+    one a day, so those are tries at the same post); for a reply, every
+    reply refused to the same comment, or, top-level, to the same post,
+    since one to it last went out. Within 48 hours; the refusal of cycle
+    `last_cid`, shown on its own above, is left out.
+
+    ONE REFUSAL DEEP WAS NOT ENOUGH (batch 58). On 2026-12-17 one post took
+    eight tries over 13 hours. It had two problems, its length with both
+    files appended and its quote, and riffle saw only the latest refusal:
+    fixing the quote it re-appended both files, fixing the length the quote
+    refusal was out of sight. Each fix brought back the other problem."""
+    def target(p):
+        try:
+            if p.get("parent_id"):
+                return ("c", int(p.get("parent_id")))
+            return ("p", int(p.get("post_id")))
+        except (TypeError, ValueError):
+            return None
+    since = (datetime.datetime.now(datetime.timezone.utc)
+             - datetime.timedelta(hours=48)).isoformat(timespec="seconds").replace("+00:00", "Z")
+    want = target(payload) if kind == "comment" else None
+    keep = []
+    for r in state.db.execute(
+            "SELECT a.cycle_id, a.created_at, a.payload, a.status, c.outcome FROM actions a"
+            " LEFT JOIN cycles c ON c.id = a.cycle_id WHERE a.kind = ? AND a.created_at >= ?"
+            " AND a.cycle_id <= ? AND a.status IN ('blocked', 'executed', 'queued', 'approved')"
+            " ORDER BY a.id", (kind, since, last_cid)):
+        try:
+            p = json.loads(r["payload"] or "{}")
+        except ValueError:
+            continue
+        if kind == "comment" and target(p) != want:
+            continue
+        if r["status"] != "blocked":        # one went out: what came before is done
+            keep = []
+            continue
+        if r["cycle_id"] != last_cid:
+            keep.append((r, p))
+    lines = []
+    for r, p in keep[-limit:]:
+        m = state.db.execute(
+            "SELECT content FROM messages WHERE role IN ('report', 'error')"
+            " AND content LIKE ? ORDER BY id DESC LIMIT 1", (f"Cycle {r['cycle_id']} %",)).fetchone()
+        said = re.sub(r"^Cycle \d+ [\u00b7:] *", "", (m["content"] if m else "")).strip()
+        said = re.sub(r"^I did not send that: *", "", said.split("\n", 1)[0])
+        lines.append(
+            f"  {(r['created_at'] or '')[5:16]} cycle {r['cycle_id']} ({r['outcome'] or 'refused'})"
+            + (f", append {list(p.get('append'))}" if p.get("append") else ", nothing appended")
+            + f": {_detag(said)[:300] or '(no explanation was recorded)'}")
+    return lines
 
 _TAIL_HEADS = (
     "YOUR LAST REFUSAL",

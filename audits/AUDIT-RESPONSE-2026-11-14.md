@@ -2013,3 +2013,25 @@ The chunk size does not limit prompt reading; the depth does. A cycle reads its 
 **Tests.** 570 (+4):
 - `second read mrmuse5892`, `mrmuse5894`, `mrmuse5895` and `credits` are new. Each replays one of riffle's real replies through a cycle, with the flagged words as each refusal gave them. On the code before this batch, all three mrmuse replays are refused with the box's own messages.
 - `reference checker` gains five cases: the 5903 quote, curly singles, a single-quoted paraphrase (still refused), apostrophes only, and possessives round page words.
+
+## 64. Addendum, batch 58 (2026-12-17): riffle sees every refusal of the same draft, not only the latest
+
+**What happened.** On 2026-12-17 one post took eight tries over 13 hours (cycles 5900 to 5911). It had two problems:
+- its length, with both the script (#501) and its output (#502) appended;
+- its reference: first none read, then a quote the checker did not count, then a paraphrase.
+
+The refusal block (YOUR LAST REFUSAL, batch 53 for the draft) showed only the latest refusal. So when riffle fixed the quote, it re-appended both files, and when it fixed the length, the quote refusal was out of sight. Each fix brought back the other problem. Within one refusal riffle edits well: on the same day a comment refused for length went out the next cycle with one file. It was shown one refusal deep.
+
+**The change.**
+- **`agent/cycle.py`, `_earlier_refusals`:** the refusal block now lists the earlier refusals of the same draft, oldest first, under "EARLIER REFUSALS OF THIS SAME POST|REPLY". Each line gives when, the outcome, what was appended and the check's own first line, capped at 300 characters, with any board tag neutralised (F14).
+  - **The same post** is every post refused since one last went out. Posts are one a day, so these are tries at the same post.
+  - **The same reply** is every reply refused to the same comment (or, top-level, to the same post) since one to it last went out.
+
+  Within 48 hours, at most six. The block says what follows from it: what is sent has to pass every one of these checks, not only the last. It does not say how.
+- **`update.sh`, gate PYFIT:** `TAIL_WORST` goes from 14,000 to 16,500 for those lines. The data room in the worst case falls from 72,013 to 69,513 characters.
+
+**Not done, and limits.**
+- **A post whose title and subject changed is still counted as the same post** while none has gone out between. That is right for the 12-14 and 12-17 loops, and it would also link two unrelated posts refused on the same day.
+- **Lessons about refusals still do not reach long-term memory** (consolidate.py's rule that a lesson stand on what it cites keeps them short term, seven days). Whether to let a lesson stand on a refusal's own words is left until this batch has been seen working.
+
+**Tests.** 574 (+4): `earlier refusals post`, `post-sent`, `reply` and `single` (tests/send_checks/test_riffle_sees_every_refusal_of_the_same_draft.py) seed the 12-17 loop's refusals, run a cycle and read its prompt. On the code before this batch, none lists anything.

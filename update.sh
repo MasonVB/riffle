@@ -375,8 +375,10 @@ TEMPLATE_TOKENS = 96     # chat-template wrapping: system plus four user message
 # guidance up to ~690, the two hints ~300 each, the clock lines ~200; and
 # since batch 53 a refused post or comment shown whole in YOUR LAST REFUSAL
 # (cycle.REFUSED_DRAFT_MAX, 8,000) with its longer reason (1,500, was 600)
-# and its labels, ~9,200 more.
-TAIL_WORST = 14000
+# and its labels, ~9,200 more; since batch 58 the earlier refusals of the
+# same draft (cycle.EARLIER_REFUSALS_MAX, 6 lines of up to ~380, and a
+# header), ~2,450 more.
+TAIL_WORST = 16500
 # The protected blocks at their largest together (H6): what can stop an
 # action ~1,760, the API fields ~650, the inbox up to ~4,800, the next step
 # ~350, the reference notice ~600, an operator instruction and the waiting
