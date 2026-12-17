@@ -101,9 +101,29 @@ def _pages(state):
     return pages
 
 
+# SINGLE QUOTES AT WORD EDGES (batch 57). Single quotes were left out because
+# apostrophes ("it's", "citizens'") make them unusable as delimiters. But a
+# passage that itself holds double quotes is properly quoted in single ones,
+# and on 2026-12-17 (cycle 5903) riffle quoted Wikipedia's Merkle tree lead
+# word for word that way: 'a tree in which every "leaf" node is labelled
+# ...'. The finder saw only "leaf", too short, and the post was refused as
+# quoting nothing; it went out five attempts and nine hours later. A single
+# quote now opens only at the start of a line or after a space, bracket,
+# colon or dash, with a non-space after it, and closes only after a
+# non-space with a space, punctuation or the line's end after it: an
+# apostrophe inside a word ("it's") does neither. A span still counts only
+# when its words are on the page cited, so a stray one cannot pass a
+# reference by itself.
+_QUOTED_SINGLE = re.compile(
+    r"(?:^|(?<=[\s(\[:\u2014\u2013]))['\u2018](?=\S)"
+    r"((?:(?!['\u2019](?=[\s.,;:!?)\]\u2014]|$)).){12,1200}?)"
+    r"(?<=\S)['\u2019](?=[\s.,;:!?)\]\u2014]|$)", re.M)
+
+
 def _quotes(text):
-    return [q for q in (m.group(1) for m in _QUOTED.finditer(text or ""))
-            if len(q.split()) >= 4]
+    found = [m.group(1) for m in _QUOTED.finditer(text or "")]
+    found += [m.group(1) for m in _QUOTED_SINGLE.finditer(text or "")]
+    return [q for q in found if len(q.split()) >= 4]
 
 
 def _quoted_on(state, cfg, lid, quotes):

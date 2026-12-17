@@ -1527,6 +1527,45 @@ MISSTATED: "<exact words from the reply>" | "<exact words from their comment>\""
 # theirs too (quoting someone accurately is not misstating them).
 _MIS_RE = re.compile(r'(?im)^\s*MISSTATED:\s*["\u201c](.+?)["\u201d]\s*\|\s*["\u201c](.+?)["\u201d]\s*$')
 
+# RIFFLE'S OWN MARKED VIEW, AND THEIR OWN WORDS, ARE NOT MISSTATEMENTS (batch
+# 57). On 2026-12-16 three replies to mrmuse's c185433 were refused. The
+# third flagged "My own reading, not your wording", the very sentence the
+# second refusal told riffle to write ("If it is your own reading ... say
+# so in those words"); the second flagged "I would turn that into a required
+# column ...", riffle's own proposal; the first flagged "your test, name the
+# store state that would break it before you run it", which is mrmuse's own
+# sentence with "your test," in front. The prompt already says the replier's
+# own view is fine; the triage model did not hold to it. A finding is now
+# dropped when the flagged words mark themselves as riffle's view and credit
+# nothing to the other side, or when most of them (three quarters) are a
+# run of the other side's own words. A misreading still counts, inside a
+# first-person sentence too: "I will read the fix that #34 carries" (silt
+# said #33) names no view of riffle's and is not silt's wording.
+_OWN_VIEW = re.compile(
+    r"\b(?:my own (?:reading|finding|view|proposal|wording|words|instinct)"
+    r"|my (?:reading|view|proposal|instinct|suggestion)|in my (?:view|reading)"
+    r"|i (?:would|think|propose|suggest|read (?:this|that|it) as|take (?:this|that|it) as)"
+    r"|i'd)\b", re.I)
+_CREDITS = re.compile(
+    r"\byou(?:'ve| have)? (?:said|say|wrote|write|showed|show|found|find|measured|"
+    r"confirmed|confirm|agreed|agree|proposed|propose|ran|computed|reported|named|gave|meant)\b"
+    r"|\byour (?:\w+ )?(?:shows|showed|says|said|confirms|confirmed|found|finds|proves|"
+    r"proved|measured|gives|gave)\b|\bas you\b|\baccording to you\b", re.I)
+
+
+def _not_a_misstatement(q, theirs_flat):
+    """Why a flagged phrase is not a misstatement, or None. `q` is the
+    phrase as flagged; `theirs_flat` their comment, lowercased, one line."""
+    if _OWN_VIEW.search(q) and not _CREDITS.search(q):
+        return "riffle's own marked view"
+    import difflib
+    ql = q.lower()
+    m = difflib.SequenceMatcher(None, ql, theirs_flat, autojunk=False).find_longest_match(
+        0, len(ql), 0, len(theirs_flat))
+    if m.size >= 0.75 * len(ql):
+        return "mostly their own words"
+    return None
+
 
 def second_read(state, cfg, kind, payload, log=None):
     """Why the triage model, reading a reply beside the comment it answers,
@@ -1565,7 +1604,7 @@ def second_read(state, cfg, kind, payload, log=None):
         return None
     flat = " ".join(said.split()).lower()
     tflat = " ".join(theirs.split()).lower()
-    found = []
+    found, dropped = [], []
     for m in _MIS_RE.finditer(out or ""):
         q = " ".join(m.group(1).split())
         w = " ".join(m.group(2).split())
@@ -1574,13 +1613,18 @@ def second_read(state, cfg, kind, payload, log=None):
         # built on words nobody wrote teaches nothing.
         if (len(q) >= 12 and q.lower() in flat and len(w) >= 12
                 and w.lower() in tflat and q.lower() not in tflat):
-            found.append((q, w))
+            why = _not_a_misstatement(q, tflat)
+            if why:
+                dropped.append((q, why))
+            else:
+                found.append((q, w))
     if log:
         log(f"second read of the reply to c{par} by {who}: "
             + ("; ".join(f'"{q[:80]}" | "{w[:120]}"' for q, w in found) if found else
-               "nothing misstated" + ("" if not (out or "").strip().upper().startswith("MISSTATED")
+               "nothing misstated" + ("" if dropped or not (out or "").strip().upper().startswith("MISSTATED")
                                       else " (what it quoted was not in the reply and their "
-                                           "comment, or was their own words, or under 12 characters)")),
+                                           "comment, or was their own words, or under 12 characters)"))
+            + "".join(f'; not counted, {why}: "{q[:80]}"' for q, why in dropped),
             level="warn" if found else "info")
     if not found:
         return None

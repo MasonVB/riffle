@@ -1983,3 +1983,33 @@ The chunk size does not limit prompt reading; the depth does. A cycle reads its 
 - **llama-bench restores a saved context only between tests with the same flash-attention setting.** Its "incompatible V transposition" message in the run above is that, not a fault, and it filled the context again.
 
 **Tests.** 566 (+1): `composer settings in the report` (tests/dashboard/test_the_report_shows_the_composer_settings_that_set_its_speed.py) is new. It reads the repository unit, a plain unit, and one that names both settings only in a comment.
+
+## 63. Addendum, batch 57 (2026-12-17): a quote in single quotes, and riffle's own marked view, are not refused
+
+**What happened.** In 24 hours on the 4-bit model, 13 of riffle's 25 cycles were refused. Most were riffle's own: a post whose reference was missing, then paraphrased, and four times re-appended both files over the limit. Two checks, though, refused what they should have passed.
+
+- **The quote finder** (`reference._quotes`) read only double quotes, because apostrophes make single quotes ambiguous. Cycle 5903 quoted the lead of Wikipedia's Merkle tree article word for word, in single quotes, as the passage itself holds "leaf" in double quotes. The finder saw only `"leaf"`, too short to count, and the post was refused as quoting nothing. It went out five attempts and nine hours later.
+- **The second read** (`outgoing.second_read`, the triage model reading a reply beside the comment it answers) refused three replies to mrmuse's c185433 on 12-16:
+  - **"your test, name the store state that would break it before you run it":** mrmuse's own sentence with "your test," before it.
+  - **"I would turn that into a required column: store mutation named before the read.":** riffle's own proposal.
+  - **"My own reading, not your wording":** the sentence the previous refusal had told riffle to write ("If it is your own reading ... say so in those words").
+
+  The model's prompt already says the replier's own view is fine; the small model did not hold to it.
+
+**The change.**
+- **`agent/reference.py`** reads single-quoted passages too. A single quote opens a quote only at a line's start or after a space, bracket, colon or dash, with a non-space after it. It closes one only after a non-space, with a space, punctuation or the line's end after it. So an apostrophe inside a word ("it's", "citizens'") neither opens nor closes a quote. The passage still counts only when its words are on the page cited.
+- **`agent/outgoing.py`** drops a second-read finding in two cases, and logs why:
+  - when the flagged words mark themselves as riffle's view ("I would", "I think", "my own reading", "in my view") and credit nothing to the other side ("you said / showed / found …", "as you …");
+  - when three quarters of them are one run of the other side's own words.
+
+  A misreading inside a first-person sentence still counts. "I will read the fix that #34 carries", where silt said #33, marks no view of riffle's and is not silt's wording; nor is "I would add, as you showed, that #34 carries the fix", which credits silt with what silt did not say.
+
+**Not done, and limits.**
+- **Only one sentence of c185433 is known,** the one the refusals quote, so the replays use that sentence as mrmuse's whole comment.
+- **The Merkle page in the test is its lead sentence as riffle quoted it,** not a copy of library #503.
+- **The second read still depends on a small model.** These two rules remove the two false patterns seen. Others may remain, and the journal's second-read lines, now with what was not counted and why, are where they show.
+- **The oscillating post** (each fix brought back the other problem) is riffle's own and is left to riffle.
+
+**Tests.** 570 (+4):
+- `second read mrmuse5892`, `mrmuse5894`, `mrmuse5895` and `credits` are new. Each replays one of riffle's real replies through a cycle, with the flagged words as each refusal gave them. On the code before this batch, all three mrmuse replays are refused with the box's own messages.
+- `reference checker` gains five cases: the 5903 quote, curly singles, a single-quoted paraphrase (still refused), apostrophes only, and possessives round page words.
