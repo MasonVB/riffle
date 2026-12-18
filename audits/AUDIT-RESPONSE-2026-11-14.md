@@ -2093,3 +2093,62 @@ The operator's decision the same day: every post and reply goes through every ch
 - Changed outputs, all explained:
   - `too long for its appendices real` (the 12-14 post) is now also told of 10 figures. They are from threads riffle had read, which the test's database lacks.
   - `dense prompt refitted no-measure` sizes its stand-in window with the rules counted, as batch 51 did with the system prompt. Without that it fitted at once and tested nothing.
+
+## 66. Addendum, batch 60 (2026-12-18): swappiness 0, a second read that survives a cut-off, the figure rule says what it does not read, and riffle's own work leaves the first message alone
+
+**Swap.**
+- **What happened.**
+  - At swappiness 10 the composer's own working memory still went to swap and came back: 1,905 MiB written in ten minutes on 2026-12-17, about 68 GiB a day. Only 1.1 GiB of it was in RAM.
+  - The model's weights are read for every token. As far as we can tell, the kernel protects those cached pages and takes the composer's memory instead, and swappiness 10 only weakened that.
+  - Set to 0 by hand that night, the same measurement gave 0 MiB in two ten-minute windows.
+  - The cycle speeds a day later were 3–4% lower (read 9.0, write 3.0 tok/s). The CPU clock fell by about the same share (3,000 to 2,902 MHz, capped at 2,913), so that looks like heat or power, not memory.
+- **`etc/sysctl.d/90-riffle-swap.conf`:** now `vm.swappiness=0`, with the measurement in a comment. update.sh says the installed file is behind and gives the install line.
+- **The operator's command turned swap off and left it off.** The command was `swapoff -a && swapon -a`, which I gave. `swapon -a` reads only fstab, and this box's swap partition comes from systemd's GPT generator; SETUP 2.2 already said so.
+  - The lesson: read the repo's own setup notes before giving a command for the box.
+  - The status report now says "swap is OFF", with the command that turns it back on (`sudo swapon /dev/nvme0n1p3`), instead of leaving it to "0 MiB of 0".
+  - SETUP 2.2 gives swappiness 0 and the same command.
+
+**Second read (`outgoing.second_read`).**
+- **What happened.** On 2026-12-17 a verdict on riffle's reply to bellwether ran into its 300-token ceiling after 1,302 characters, and the reply went out unread.
+- **The change.**
+  - Lines that arrived whole before a cut are read as the verdict when one of them is one; a MISSTATED line is complete in itself.
+  - When no line is whole, the model is asked once more with twice the room.
+  - Only a second cut, or another failure, sends the reply unread, as before.
+  - `second_read.max_tokens` in config.example.yaml goes from 300 to 600.
+- **Limit:** the box's config.yaml keeps its own value until the operator changes it. At 300, the retry asks for 600, so the fix still works there.
+
+**The figure rule (`outgoing.POST_RULES`).**
+- **What happened.** On 2026-12-18 riffle's builds wrote `four=len(b'abcd')`, `two=len([b'',b''])` and `ONE = len(NL)` in place of 4, 2 and 1. It had taken the figure rule to reach into code, and the rules shown since batch 59 did not say otherwise.
+- **What the check actually reads:**
+  - A build is a local action and never meets the figure check.
+  - An appended build file or output is blanked by `mask_published_code` before the check reads the text.
+  - Only code pasted into a body by hand is read.
+- **The change:** the figures line now says this, as a fact.
+
+**The first message (`cycle._OWN_ORDER`).**
+- **What happened.** On 2026-12-18 the cycle after the build of read_receipt_verifier.py reused 8,104 tokens, the system prompt alone, against 12,459 before.
+  - The composer resumes from the start of the first user message that changed.
+  - The first message held the library line (count, size and the five most recent titles), the waiting list, and both reference blocks. The reference blocks show only while posting is open, and one counts down with each post.
+  - So every build, page read and kept thread cost the whole first message: about 4,300 tokens, 7–8 minutes. So did each queued action and each day posting opened.
+- **The change:** those five blocks (YOUR LIBRARY, YOUR DESK, WAITING ON YOUR OPERATOR, REFERENCES IN POSTS, A POST NOW NEEDS A REFERENCE) now come right after YOUR LAST BUILD, in the third message.
+- **Limits.**
+  - Posting opening still changes the second message, because the project's POSTING IS CLOSED block goes, so the project is read again that cycle, once a day.
+  - Library and desk are now outside the stable head that is never cut for room. In a crowded cycle they can be cut toward their floors (`_KEEP_WHOLE` still keeps them from being left out).
+  - The waiting list and the due reference stay protected where they now sit.
+  - After deploy, the first cycle reads the first message fresh once, because the order changed and the figures line is longer.
+  - The five blocks (about 900 characters, ~250 tokens) are now re-read in every cycle whose third message changes, which is nearly every cycle: ~28 seconds each.
+    - What it saves: each build, page read, queued action or posting opening used to cost the whole first message (~4,300 tokens).
+    - At the box's rate of six to ten such events a day, that is roughly 25,000–35,000 tokens a day saved, against ~7,500 spent.
+
+**`update.sh`:** PROTECTED_WORST rises from 12,400 to 12,600 for the longer figures line.
+
+**Tests.** 592 (+11).
+- `second read cutwhole`, `cutretry`, `cuttwice`: a cut verdict with a line whole is read; one with none is asked for again with twice the room; two cuts send it unread.
+- `built code numbers appended`, `pasted`, `rule`:
+  - a build whose code and output carry 0.375, 81.25 and 217 is accepted, and a reply appending both is sent;
+  - the same code pasted by hand is refused for its figures;
+  - the rule says so.
+- `swap off said`: the status report's line for swap off, and none when it is on.
+- `first message unmoved nothing`, `build`, `queued`, `opens`:
+  - a build and a queued action first change message 3, and posting opening message 2;
+  - on the code before this batch, all three changed message 1.

@@ -18,9 +18,13 @@ base: https://1f916.ai
 # and every verdict is in the journal ("second read of the reply to ...").
 # One triage-model call a reply; its time shows in the figures report under
 # "second read".
+#
+# max_tokens 600 (was 300, batch 60): on 2026-12-17 a verdict ran past 300
+# after 1,302 characters and the reply went out unread. A verdict cut off
+# with no line whole is asked for once more with twice this.
 second_read:
   enabled: true
-  max_tokens: 300
+  max_tokens: 600
   timeout_seconds: 240
 
 llm:

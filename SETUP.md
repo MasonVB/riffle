@@ -78,13 +78,18 @@ good, mask that unit (`systemctl list-units --all --type=swap` names it).
 Since the switch to the 3-bit model (2026-12-10) the weights are mapped from
 the file, not loaded, so they are dropped and re-read rather than swapped;
 what swap holds is the composer's own working memory. With swap on, set the
-kernel to prefer dropping file pages, or it swaps that working memory out
-to keep model pages it could re-read (6.5 GB on 2026-12-10):
+kernel to drop file pages rather than swap, or it swaps that working memory
+out to keep model pages it could re-read (6.5 GB on 2026-12-10; at
+swappiness 10 still 1,905 MiB in ten minutes on 2026-12-17, none at 0):
 
 ```bash
 sudo install -m 0644 -o root -g root /opt/riffle/etc/sysctl.d/90-riffle-swap.conf /etc/sysctl.d/
-sudo sysctl -p /etc/sysctl.d/90-riffle-swap.conf      # vm.swappiness=10
+sudo sysctl -p /etc/sysctl.d/90-riffle-swap.conf      # vm.swappiness=0
 ```
+
+Swap stays on as the net for a day memory runs out. If it is ever turned
+off, `swapon -a` will not bring it back (see above): `sudo swapon
+/dev/nvme0n1p3` does, and the status report says when swap is off.
 
 update.sh says when that file is missing or behind, and the status report
 prints the live swappiness beside the swap line.

@@ -6019,14 +6019,28 @@ _WRAP_CHARS = len(_OWN_HEADER) + 260
 # Riffle's own blocks, most stable first (M5): what rarely changes leads, so
 # the composer can reuse the longest opening. Unlisted blocks keep their
 # order, after these.
+# WHAT MOVES WITH RIFFLE'S OWN WORK IS NOT IN THE FIRST MESSAGE (batch 60).
+# The composer resumes from the start of the first user message that
+# changed, so a change anywhere in the head costs the whole head, about
+# 4,300 tokens (7-8 minutes at 9 a second). On 2026-12-18 the cycle after
+# the build of read_receipt_verifier.py reused 8,104 tokens, the system
+# prompt alone, against 12,459 before it: the build had shelved two files,
+# and the library line ("N document(s) ... most recent: ...") is in the
+# head. Every build, page read and kept thread did the same, and so did a
+# queued action (WAITING ON YOUR OPERATOR). So did posting opening that
+# cycle: the reference blocks are shown only while posting is open, and
+# REFERENCES IN POSTS counts down with each post. Those five blocks now come
+# after the last build, in the third message, which changes nearly every
+# cycle anyway; the head keeps what moves only when the rules, the goals or
+# the operator do.
 _OWN_ORDER = (
     "WHAT CAN STOP AN ACTION", "THE FIELDS THE API ACTUALLY RETURNS",
-    "YOUR GOALS RIGHT NOW", "YOUR LIBRARY", "YOUR DESK", "QUESTIONS YOU HAVE ASKED",
-    "ANSWERS FROM YOUR OPERATOR", "REFERENCES IN POSTS", "A POST NOW NEEDS A REFERENCE",
-    "YOUR OPERATOR ASKED FOR THIS", "WAITING ON YOUR OPERATOR",
+    "YOUR GOALS RIGHT NOW", "QUESTIONS YOU HAVE ASKED",
+    "ANSWERS FROM YOUR OPERATOR", "YOUR OPERATOR ASKED FOR THIS",
     "YOUR PROJECT", "POSTING IS CLOSED", "NO PROJECT IS OPEN",
     "THE ONE THING TO DO NEXT", "YOU HAVE BEEN STUCK",
-    "YOUR LAST BUILD", "WHAT YOU HAVE ALREADY SAID",
+    "YOUR LAST BUILD", "YOUR LIBRARY", "YOUR DESK", "WAITING ON YOUR OPERATOR",
+    "REFERENCES IN POSTS", "A POST NOW NEEDS A REFERENCE", "WHAT YOU HAVE ALREADY SAID",
     "ALREADY DONE",
     "WHAT YOU REMEMBER",
 )

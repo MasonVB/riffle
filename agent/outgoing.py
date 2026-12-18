@@ -1631,18 +1631,48 @@ def second_read(state, cfg, kind, payload, log=None):
     tri = dict((cfg.get("llm") or {}).get("triage") or {})
     if not tri:
         return None
-    tri["max_tokens"] = int(sr.get("max_tokens", 300))
-    try:
-        cortex.set_purpose("second read")
-        out = cortex.complete(tri, SECOND_READ_SYSTEM,
-                              f"THEIR COMMENT (c{par}, by {who}):\n{theirs[:3000]}\n\n"
-                              f"THE REPLY:\n{said[:3000]}",
-                              timeout=int(sr.get("timeout_seconds", 240)))
-    except Exception as e:
-        if log:
-            log(f"second read of the reply to c{par} could not run ({type(e).__name__}: "
-                f"{str(e)[:120]}); sent unread", level="warn")
-        return None
+    # A CUT-OFF VERDICT IS READ, OR ASKED FOR ONCE MORE (batch 60). On
+    # 2026-12-17 the second read of riffle's reply to bellwether's c187266
+    # ran into its 300-token ceiling after 1,302 characters and the reply
+    # went out unread. Now the lines that arrived whole before the cut are
+    # read as the verdict when one of them is one (a MISSTATED line is
+    # complete in itself, and NONE is the first word); when none is, the
+    # model is asked once more with twice the room. Only a second cut, or
+    # any other failure, sends the reply unread, as before.
+    lim = int(sr.get("max_tokens", 600))
+    out = None
+    for n in (lim, lim * 2):
+        tri["max_tokens"] = n
+        try:
+            cortex.set_purpose("second read")
+            out = cortex.complete(tri, SECOND_READ_SYSTEM,
+                                  f"THEIR COMMENT (c{par}, by {who}):\n{theirs[:3000]}\n\n"
+                                  f"THE REPLY:\n{said[:3000]}",
+                                  timeout=int(sr.get("timeout_seconds", 240)))
+            break
+        except cortex.CutOff as e:
+            part = e.text or ""
+            whole = part[:part.rfind("\n")] if "\n" in part else ""
+            if _MIS_RE.search(whole) or part.strip().upper().startswith("NONE"):
+                out = whole if _MIS_RE.search(whole) else "NONE"
+                if log:
+                    log(f"second read of the reply to c{par} was cut off at {n} tokens; "
+                        f"reading the verdict lines that arrived whole", level="warn")
+                break
+            if n == lim:
+                if log:
+                    log(f"second read of the reply to c{par} was cut off at {n} tokens with no "
+                        f"verdict line whole; asking once more with {n * 2}", level="warn")
+                continue
+            if log:
+                log(f"second read of the reply to c{par} could not run (cut off at {lim} and "
+                    f"again at {n} tokens); sent unread", level="warn")
+            return None
+        except Exception as e:
+            if log:
+                log(f"second read of the reply to c{par} could not run ({type(e).__name__}: "
+                    f"{str(e)[:120]}); sent unread", level="warn")
+            return None
     flat = " ".join(said.split()).lower()
     tflat = " ".join(theirs.split()).lower()
     found, dropped = [], []
@@ -1942,6 +1972,14 @@ def check_all(state, cfg, kind, payload, rationale="", exclude_id=None, project_
 # Why: riffle wrote posts from a payload reference that gave "body": <=8000
 # chars and said nothing of appended files counting too; on 12-14 and 12-17
 # it was refused nine times for length, sizing its text alone.
+#
+# THE FIGURES LINE SAYS WHAT IS NOT CHECKED, TOO (batch 60). On 2026-12-18
+# riffle's builds wrote four=len(b'abcd'), two=len([b'',b'']) and
+# ONE = len(NL) where 4, 2 and 1 belong: it had taken the figure rule to
+# reach into code. It does not: a build is a local action that never meets
+# the figure check, and an appended build file or output is blanked by
+# mask_published_code before the check reads the text. Only code pasted by
+# hand into a body is read. The line now says so.
 POST_RULES = (
     (("append-refused",),
      "length: the body AND the files you append count together, at most "
@@ -1953,7 +1991,10 @@ POST_RULES = (
      "your operator's words) or printed by a build of yours the reader can "
      "see (appended, or in a post of yours you link). A number you worked out "
      "shows its arithmetic beside it, 37.5% [[3/8*100]], with operands that "
-     "have sources. Listing a number in \"sources\" does not back it"),
+     "have sources. Listing a number in \"sources\" does not back it. Numbers in "
+     "a build's code, and in a build file or output you append, are code and "
+     "are not checked, so write them plainly; code you paste into the text "
+     "yourself is checked"),
     (("declaration-orphan",),
      "a [[...]] goes directly after the number it derives; on its own it is "
      "markup a reader cannot read"),

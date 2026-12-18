@@ -382,10 +382,11 @@ TEMPLATE_TOKENS = 96     # chat-template wrapping: system plus four user message
 TAIL_WORST = 19000
 # The protected blocks at their largest together (H6): what can stop an
 # action ~1,760 (and since batch 59 the rules a post or reply must pass,
-# ~2,900 more), the API fields ~650, the inbox up to ~4,800, the next step
+# ~2,900 more, ~3,100 since batch 60 says what the figure check does not
+# read), the API fields ~650, the inbox up to ~4,800, the next step
 # ~350, the reference notice ~600, an operator instruction and the waiting
 # list. They are never cut, so the room must hold them all.
-PROTECTED_WORST = 12400
+PROTECTED_WORST = 12600
 # The cycle's budget arithmetic, as code with comments, strings and
 # whitespace removed. If any is gone, this gate's model of the prompt is out
 # of date and its answer means nothing. Since H6 (2026-10-30) everything,
@@ -1729,7 +1730,7 @@ for _f in "bin/riffle-sign:/usr/local/bin/riffle-sign:0755" \
   fi
 done
 
-# --- the kernel's swap preference (batch 53) -------------------------------
+# --- the kernel's swap preference (batch 53, batch 60) ---------------------
 #
 # vm.swappiness 10: with the composer's 89.5 GB model mapped into memory,
 # the kernel at its default 60 swapped the composer's own working memory
@@ -1737,6 +1738,11 @@ done
 # pages cached, which it could have dropped and re-read instead. The file
 # is the one the operator installed by hand that day, byte for byte, so a
 # box that has it hears nothing.
+#
+# vm.swappiness 0 since batch 60: at 10 the composer's working memory still
+# went out and came back, 1,905 MiB in ten minutes on 2026-12-17; at 0, set
+# by hand that night, 0 MiB in two ten-minute windows. The file in the repo
+# changed, so a box with the old one is told to install it.
 _sc="etc/sysctl.d/90-riffle-swap.conf"
 _scd="${RIFFLE_INSTALL_ROOT:-}/etc/sysctl.d/90-riffle-swap.conf"
 if [ -f "$_sc" ] && ! cmp -s "$_sc" "$_scd" 2>/dev/null; then

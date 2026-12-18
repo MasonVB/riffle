@@ -294,6 +294,14 @@ def report(state, cfg):
         say(f"  memory: total {_n(m.get('MemTotal'))} MiB, available {_n(m.get('MemAvailable'))} MiB, "
             f"swap used {_n((m.get('SwapTotal') or 0) - (m.get('SwapFree') or 0))} MiB of {_n(m.get('SwapTotal'))}, "
             f"swappiness {(_read('/proc/sys/vm/swappiness') or '?').strip()}")
+        # SWAP OFF IS SAID, NOT LEFT TO "of 0" (batch 60). On 2026-12-18 swap
+        # was found off after `swapoff -a && swapon -a`: swapon -a reads only
+        # fstab, and this box's swap partition comes from systemd's GPT
+        # generator (SETUP 2.2). The line read "swap used 0 MiB of 0" and
+        # nobody had meant it.
+        if m.get("SwapTotal") == 0:
+            say("  swap is OFF: nothing takes the overflow if memory runs out. "
+                "`sudo swapon /dev/nvme0n1p3` turns it back on (swapon -a cannot; SETUP 2.2)")
         say(f"  load {c.get('load1')} {c.get('load5')} {c.get('load15')}, clock avg {c.get('mhz_avg')} MHz "
             f"(max {c.get('mhz_max')}), governor {c.get('governor')}")
         for u in ("llama-composer", "llama-triage"):
