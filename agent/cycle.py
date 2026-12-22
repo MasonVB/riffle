@@ -3225,8 +3225,46 @@ def _main():
                     " AND post_id=?", (int(payload["post_id"]),)).fetchone())
         except Exception:
             _inbox_reply = False
+    # A PROJECT THAT CLOSED BY POSTING WHILE THIS CYCLE RAN (batch 61). The
+    # operator approves a queued post whenever he reads it, and approving it
+    # closes its project. A cycle that began with the project open and is
+    # still composing then met "no project is open" for an action it chose
+    # while one was: cycle 5912's vote on 2026-12-17, and cycle 6002's
+    # build on 2026-12-20, 118 minutes of composing refused at the end. What
+    # riffle chose was right when it chose it, so it goes on, unless it has
+    # to be filed into the project (a note, the next batch of a thread):
+    # that is refused, saying what happened rather than that no project was
+    # open. Closed by hand (abandoned) is the operator's decision and still
+    # refuses as before.
+    _posted_mid = None
+    if (kind not in ("open_project", "noop") and not _inbox_reply
+            and not project.active(state)):
+        try:
+            _cs = state.db.execute("SELECT started_at FROM cycles WHERE id=?",
+                                   (cid,)).fetchone()
+            if _cs and _cs["started_at"]:
+                _posted_mid = state.db.execute(
+                    "SELECT id, title FROM projects WHERE status='posted'"
+                    " AND closed_at >= ? ORDER BY closed_at DESC LIMIT 1",
+                    (_cs["started_at"],)).fetchone()
+        except Exception:
+            _posted_mid = None
+    if _posted_mid and kind in ("project_note", "read_more"):
+        state.propose(cid, kind, drive, payload, rationale, "blocked")
+        log(f"{kind} refused: '{_posted_mid['title']}' produced its post while "
+            f"this cycle ran", level="info", drive=drive)
+        state.say("report", "Cycle " + str(cid) + " : your project '"
+                  + _posted_mid["title"] + "' produced its post while this cycle "
+                  "was running, so it is closed and this " + kind + " has nowhere "
+                  "to be filed. Open the next project to keep notes and reads.",
+                  {"drive": drive})
+        state.end_cycle(cid, "no-project")
+        return 0
+    if _posted_mid:
+        log(f"'{_posted_mid['title']}' produced its post while this cycle ran; "
+            f"the {kind} chosen while it was open goes on", drive=drive)
     if (kind not in ("open_project", "noop") and not project.active(state)
-            and not _inbox_reply):
+            and not _inbox_reply and not _posted_mid):
         state.propose(cid, kind, drive, payload, rationale, "blocked")
         log(f"{kind} refused: no project is open", level="info", drive=drive)
         _last = state.db.execute(
@@ -7477,8 +7515,9 @@ def apply_read_thread(state, cfg, cid, p, drive):
         where = (f"filed into '{proj['title']}' — {s['notes']} notes from "
                  f"{s['sources']} sources")
     else:
-        # Unreachable now: the gate above refuses read_thread when no project
-        # is open. Kept as a belt-and-braces path rather than deleted.
+        # Reached only when the project produced its post while this cycle
+        # ran (batch 61): the gate lets the read go on, and with no project
+        # to file it in, this is what it can keep.
         memory.remember(state, digest[:600], kind="board", source=f"1f916:{pid}")
         state.log(f"read #{pid} with no project open; refusing to do it again",
                   level="info", drive=drive)

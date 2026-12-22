@@ -2152,3 +2152,30 @@ The operator's decision the same day: every post and reply goes through every ch
 - `first message unmoved nothing`, `build`, `queued`, `opens`:
   - a build and a queued action first change message 3, and posting opening message 2;
   - on the code before this batch, all three changed message 1.
+
+## 67. Addendum, batch 61 (2026-12-21): an action chosen while the project was open survives its post going out, and a cut-off reflection keeps its labelled lines
+
+**The project gate (`cycle.py`, before the local actions).**
+- **What happened.** The operator approves a queued post whenever he reads it, and approving it closes its project. A cycle that began with the project open, and was still composing, then met "no project is open" for an action it chose while one was:
+  - cycle 5912's vote on 2026-12-17;
+  - cycle 6002's build on 2026-12-20, refused after 118 minutes of composing.
+- **The change.** When no project is open but one was closed as `posted` after this cycle began, the action goes on, and the journal says why.
+  - A `project_note` or `read_more` has nowhere to be filed. It is refused with what happened ("your project '…' produced its post while this cycle was running"), not "no project is open".
+  - A project the operator abandons by hand mid-cycle, or one posted before the cycle began, refuses as before.
+- **Limit.** A read_thread chosen this way is read with nowhere to file it. It takes the branch that was unreachable until now: the first 600 characters are kept as a board memory, and riffle is told to open a project and read it again.
+
+**Reflection's salvage of a cut-off reply (`memory.reflect`).**
+- **What happened.** On 2026-12-21 five reflections in 24 hours failed at the triage model's 2,000-token limit and were asked again, each about 150 s.
+  - The cut text ended in "- me: …" and "- square: …" lines, but held no header the salvage knew, so it was thrown away whole.
+  - `_split_lists` already reads a reply with no header as durable notes.
+- **The change.** The salvage now takes a reply whose complete lines hold a header or a labelled note (`_LABELLED`).
+- **Not done, and why.** The operator was offered "raise the limit or ask for fewer lines". Raising the limit is the wrong lever: the reply kept at 23:18 that day ran 283 lines into the same 2,000 tokens, so a higher limit buys a longer ramble and the same failure. The prompt already asks for six lines at most; the model does not keep to it, and this batch does not try to make it.
+
+**Tests.** 597 (+5); `reflection grounds and boredom` gains a `[labelled]` line.
+- `posted mid-cycle build`, `vote`, `note`, `abandoned`, `before`:
+  - a build and a vote go on past a post approved mid-cycle;
+  - a note is refused, saying why;
+  - abandoned mid-cycle, or posted before the cycle, still refuse "no project is open";
+  - on the code before this batch, all three of the first refuse "no project is open".
+- `[labelled]`: a cut reply with no known header and two whole labelled lines keeps both, and the cycle that failed before is marked reflected. On the code before, it failed.
+- **One recorded output moved with the calendar, not the code.** `inbox shown whole` printed a worst case of 12,558 characters on 12-18 and 12,565 now, on every version including batch 59. Its messages were dated 2026-12-10 and their printed age grew. They are now ten days old at any run date.

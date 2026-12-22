@@ -543,6 +543,11 @@ def _strip_thinking(out):
 _HEADER = re.compile(r"^\s*(?:#+\s*)?[*_]*\s*(DURABLE|PASSING)\b[^\n]{0,40}$", re.I)
 
 
+# A note line labelled as the prompt asks, in plain or markdown form:
+# "- me: ...", "- **square:** ...", "* me: ..." (batch 61).
+_LABELLED = re.compile(r"^\s*[-\u2022*]?\s*[*_]*\s*(?:me|square)\s*[*_]*\s*:", re.I)
+
+
 def _header_of(line):
     """"DURABLE" or "PASSING" when the line is a section header, else None."""
     m = _HEADER.match(line or "")
@@ -1104,8 +1109,19 @@ def reflect(state, cfg, log=None):
             # A header in markdown counts (batch 51): three reflections on
             # 12-10 wrote "**DURABLE**", ran on to the limit, and were thrown
             # away whole and asked again.
+            # A LABELLED LINE COUNTS AS WELL AS A HEADER (batch 61). On
+            # 2026-12-21 five reflections in 24 hours failed and were asked
+            # again, each about 150 s of the triage model: the cut text
+            # ended in "- me: ..." and "- square: ..." lines, but carried no
+            # header this salvage knew, so it was thrown away whole, though
+            # _split_lists reads a reply with no header as durable notes. A
+            # higher token limit would not have helped: the reply that was
+            # kept at 23:18 ran 283 lines into the same 2,000 tokens. The
+            # salvage now takes a reply whose complete lines hold a header
+            # or a labelled note, and parses it the way any reply is parsed.
             _t = (getattr(_c, "text", None) or "").rstrip()
-            if "\n" not in _t or not any(_header_of(_l) for _l in _t.splitlines()):
+            _whole = _t.rsplit("\n", 1)[0].splitlines() if "\n" in _t else []
+            if not any(_header_of(_l) or _LABELLED.match(_l) for _l in _whole):
                 raise
             out = _t.rsplit("\n", 1)[0]
             if log:
