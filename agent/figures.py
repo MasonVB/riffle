@@ -658,6 +658,20 @@ def report(state, cfg):
         rows = _q(state, "SELECT slot, kind, length(body) n, updated_at FROM desk ORDER BY rowid")
         say(f"  desk: {len(rows)} slot(s), {sum(r['n'] for r in rows):,} chars" + "".join(
             f"\n    {r['slot'][:40]} {r['kind']} {r['n']} chars, {(r['updated_at'] or '')[5:16]}" for r in rows))
+        # PROMISES (batch 63): what riffle said it would do, and how each one
+        # it settled was settled, in its own words, so they can be checked.
+        try:
+            from agent import promises
+            n_open, oldest, counts, last = promises.summary(state)
+            say(f"  promises: {n_open} open" + (f" (oldest {oldest})" if oldest else "")
+                + f"; settled in the last {promises.PROMISE_DAYS} days: "
+                + ", ".join(f"{k} {counts.get(k, 0)}" for k in ("kept", "released", "expired"))
+                + "".join(f"\n    #{r['id']} {r['status']} {(r['settled_at'] or '')[5:16]}"
+                          f" by {r['settled_by'] or '-'}: {(r['how'] or '')[:140]}"
+                          f"\n      promised: \u201c{(r['text'] or '')[:140]}\u201d"
+                          for r in last))
+        except Exception as e:
+            say(f"  promises: {type(e).__name__}")
         rows = _q(state, "SELECT kind, COUNT(*) n FROM library GROUP BY kind")
         say("  library: " + ", ".join(f"{r['kind']} {r['n']}" for r in rows))
         try:

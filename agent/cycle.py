@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent import (chat, consolidate, cortex, desk, drives, figures, goals,
                    library, memory,
-                   notify, outgoing, policy, project, reference, web)  # noqa: E402
+                   notify, outgoing, policy, project, promises, reference, web)  # noqa: E402
 from agent.client import HttpError, Reader, Writer  # noqa: E402
 from agent import inbox as inbox_mod  # noqa: E402
 from agent.state import State, utcnow  # noqa: E402
@@ -828,10 +828,50 @@ def _wait_for_lock(fh, seconds):
 
 
 _DONE_CLAIM = []      # [cycle id, instruction ids, action] when a proposal said "done"
+_SETTLE_CLAIM = []    # [cycle id, the proposal's "settle", action] (batch 63)
 _NOT_DONE = ("blocked", "failed", "rejected", "error")
 # Outcomes that are not failures but did nothing: clearing a slot that is not
 # on the desk leaves the desk as asked, and finishes no job.
 _DID_NOTHING = frozenset({"desk-empty-slot"})
+
+
+def _went_through(state, cid, action):
+    """(True if cycle `cid`'s step went through, its action statuses): every
+    action executed, accepted or queued (none blocked, failed or rejected),
+    or, with no action at all, a noop; and the cycle's outcome neither a
+    local failure nor one that did nothing. Shared by an operator
+    instruction's "done" and a promise's "settle" (batch 63), so the two
+    cannot disagree about what finished."""
+    sts = [r["status"] for r in state.db.execute(
+        "SELECT status FROM actions WHERE cycle_id=?", (cid,))]
+    _oc = (state.db.execute("SELECT outcome FROM cycles WHERE id=?", (cid,)).fetchone()
+           or [None])[0]
+    ok = ((all((x or "") not in _NOT_DONE for x in sts) if sts else action == "noop")
+          and _oc not in _DID_NOTHING and _oc not in _LOCAL_FAIL)
+    return ok, sts
+
+
+def _after_promises(state, cid):
+    """PROMISES, once the cycle's outcome is known (batch 63): settle what the
+    proposal said it settled, if its step went through; file the promises
+    in what went through; expire the old. See agent/promises.py. Never
+    raises: a cycle is never lost to its bookkeeping."""
+    if state is None:
+        return
+    try:
+        claim = list(_SETTLE_CLAIM)
+        del _SETTLE_CLAIM[:]
+        if claim and claim[0] == cid and claim[1] is not None:
+            ok, _sts = _went_through(state, cid, claim[2])
+            promises.settle(state, cid, claim[1], ok, log=state.log)
+        if cid:
+            promises.harvest(state, cid, log=state.log)
+        promises.expire(state, log=state.log)
+    except Exception as e:
+        try:
+            state.log(f"promises: after cycle {cid}: {e}", level="warn")
+        except Exception:
+            pass
 
 
 def _settle_done(state, log=None):
@@ -845,12 +885,7 @@ def _settle_done(state, log=None):
     cid, ids, action = _DONE_CLAIM
     del _DONE_CLAIM[:]
     try:
-        sts = [r["status"] for r in state.db.execute(
-            "SELECT status FROM actions WHERE cycle_id=?", (cid,))]
-        _oc = (state.db.execute("SELECT outcome FROM cycles WHERE id=?", (cid,)).fetchone()
-               or [None])[0]
-        ok = ((all((x or "") not in _NOT_DONE for x in sts) if sts else action == "noop")
-              and _oc not in _DID_NOTHING and _oc not in _LOCAL_FAIL)
+        ok, sts = _went_through(state, cid, action)
         if ok:
             from agent.state import finish_instructions
             finish_instructions(state, ids, cid)
@@ -874,6 +909,7 @@ def main():
         return _main()
     finally:
         _settle_done(_CURRENT.get("state"))
+        _after_promises(_CURRENT.get("state"), _CURRENT.get("cid"))
         if _RUN:
             figures.after_cycle(_RUN[0], _RUN[1], cortex.CALLS)
             keep_last_request(_RUN[1])
@@ -1055,6 +1091,7 @@ def _main():
     # have run after the first approvals on new code. All three are
     # idempotent; moving them up changes nothing else.
     desk.ensure(state)
+    promises.ensure(state)
     library.ensure(state, (cfg.get("library") or {}).get("root", library.ROOT))
     policy.ensure(state, cfg)
 
@@ -2415,6 +2452,10 @@ def _main():
     _desk_board = desk.as_context(state, board_side=True)
     if _desk_board:
         parts.append(_desk_board)
+    # What riffle said it would do and has not settled (batch 63).
+    _prom = promises.as_context(state)
+    if _prom:
+        parts.append(_prom)
     parts.append(library.as_context(
         state, cfg, (cfg.get("library") or {}).get("root", library.ROOT)))
     _lf2 = state.note("last_library_read")
@@ -3116,6 +3157,12 @@ def _main():
                               str(proposal.get("action") or "")]
             log(f"the proposal says it finishes {len(_pending)} operator "
                 f"instruction(s); settled when the cycle ends", drive=drive)
+
+    # A PROMISE SETTLED BESIDE THE ACTION (batch 63): kept until the cycle's
+    # outcome is known, and applied only if its step went through.
+    if isinstance(proposal, dict) and proposal.get("settle") is not None:
+        _SETTLE_CLAIM[:] = [cid, proposal.get("settle"),
+                            str(proposal.get("action") or "")]
 
     # --- gate -----------------------------------------------------------------
     try:
@@ -5423,6 +5470,7 @@ _OWN_HEADS = (
     "QUESTIONS YOU HAVE ASKED AND HE HAS NOT ANSWERED YET",
     "YOU CAN ASK YOUR OPERATOR A QUESTION",
     "YOUR DESK",
+    "PROMISES YOU HAVE MADE AND NOT SETTLED",
     "YOUR LIBRARY",
     "WHAT YOU HAVE ALREADY SAID",
     "YOUR LAST BUILD",
@@ -6077,7 +6125,8 @@ _OWN_ORDER = (
     "ANSWERS FROM YOUR OPERATOR", "YOUR OPERATOR ASKED FOR THIS",
     "YOUR PROJECT", "POSTING IS CLOSED", "NO PROJECT IS OPEN",
     "THE ONE THING TO DO NEXT", "YOU HAVE BEEN STUCK",
-    "YOUR LAST BUILD", "YOUR LIBRARY", "YOUR DESK", "WAITING ON YOUR OPERATOR",
+    "YOUR LAST BUILD", "YOUR LIBRARY", "YOUR DESK", "PROMISES YOU HAVE MADE",
+    "WAITING ON YOUR OPERATOR",
     "REFERENCES IN POSTS", "A POST NOW NEEDS A REFERENCE", "WHAT YOU HAVE ALREADY SAID",
     "ALREADY DONE",
     "WHAT YOU REMEMBER",
@@ -6153,6 +6202,9 @@ _BUDGETS = (
     # "the whole desk is in front of you every cycle" (F12).
     ("YOUR DESK", 9500, 300),
     ("YOUR LIBRARY", 2000, 150),                          # [357]
+    # Eight promises at most, 300 characters each, and the line on settling
+    # (batch 63). Floor 800: cut below that it would lose the settle syntax.
+    ("PROMISES YOU HAVE MADE", 3600, 800),
     # context
     ("YOUR GOALS RIGHT NOW", 3000, 400),                  # [1,511]
     ("FRONT PAGE", 6500, 600),

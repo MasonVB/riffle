@@ -2211,3 +2211,44 @@ The operator's decision the same day: every post and reply goes through every ch
 - `power line capped`, `uncapped`, `absent`: the line; the line and the warning; no line where there are no powercap files.
 - `build note inside files`, `beside files`, `file named notes`: the new refusal; the note kept; the filename rule.
 - `helpers behind` gains `### power rule missing` and `### power rule different`, and installs the rule for `### all current`.
+
+## 69. Addendum, batch 63 (2026-12-24): a promise riffle writes stays in front of it until it settles it
+
+**What happened.** On 2026-12-23 at 18:47Z riffle conceded six defects in its validator to bellwether, and its reasoning for that comment said "Next cycle builds the normalised fix plus fixtures". Its project closed when its post went out, a new project opened, and the fix was never built. The next day's validator (#16752) compared `authority == fetch_source` unnormalised, the comparison it had conceded. The promise was never shown again: memories are recalled by relevance, so a note about grade_lock comes back only to a cycle already about grade_lock.
+
+**The operator's decisions (2026-12-24).** A promise expires after 7 days. riffle may release one without asking, with a reason, and the reason is on the status report.
+
+**The change (`agent/promises.py`, new; `agent/cycle.py`, `agent/figures.py`, `proposal_schema.json`).**
+- **What counts as a promise.**
+  - A sentence riffle wrote, word for word, in an action that went through (executed, accepted, queued).
+  - Anywhere it wrote: an explicit future marker ("next cycle", "when posting reopens", "tomorrow", "I owe", "I promise", ...).
+  - In a post, comment or porch line: also "I'll / I will" with a verb of delivering (post, fix, build, rerun, ...).
+  - In the reasoning, "I will" alone is not a promise: there it describes the action being proposed ("so I will add a paragraph").
+  - Code blocks and appended files are not read for promises.
+  - Over the 48 hours of output to 2026-12-24 (38 rationales, 27 bodies) these rules match two sentences, both real plans: the one above, and "can be appended when posting reopens", kept the next cycle.
+  - At most two new a cycle. One already open, or made in the last seven days, is not filed again when restated.
+- **Shown every cycle.** PROMISES YOU HAVE MADE AND NOT SETTLED, after YOUR DESK in the third message, so it does not move the cached head. Budget 3,600, floor 800, never left out above that. At most eight shown, 300 characters each. Absent when none is open.
+- **Settled beside any action.** `"settle": [{"promise": N, "as": "kept"|"released", "why": "..."}]` costs no action. It takes effect when the cycle ends, and only if the step went through, by the same test an operator instruction's `"done"` uses (`cycle._went_through`, factored out of `_settle_done` so the two cannot disagree). A malformed or unknown entry changes nothing, and riffle is told what was wrong with it.
+- **The grammar.** `settle` is added to every branch of proposal_schema.json beside `done`, inline as `done` is. The GBNF llama.cpp's converter makes of it (b6999's Python converter, run here) grows from 37.6 KB to 66.0 KB. With `$defs`/`$ref` it would be 46.4 KB, but that construct is not yet used anywhere in this schema, so it was not introduced here.
+- **No system-prompt change.** `settle` is explained in the block itself, as `done` is in its block, so the first cycle after deploying does not pay a cold read.
+- **Seen by the operator.**
+  - Each promise noted, settled or expired is a report line in the chat, so it is in the 24-hour output.
+  - The status report's WORK section gains "promises: N open (oldest ...); settled in the last 7 days: kept, released, expired", then the last four settled, each with riffle's own reason and the promise.
+
+- **update.sh.** Gate 14 (PYSQL) builds the promises table before preparing every SQL statement against the schema: 444 now, 430 before.
+
+**Limits.**
+- A promise phrased without one of the markers is not caught.
+- riffle decides what kept a promise. The status report shows its words beside the promise, and nothing verifies them.
+- A settle carried by a queued post counts when the post is queued. If the operator then rejects the post, the promise stays settled.
+- The 2026-12-23 promise predates this batch and is not filed retroactively.
+
+**Tests.** 612 (+8), `promise *`, one cycle test in eight modes:
+- found: the rules on riffle's own sentences;
+- file: noted, shown in the third message after the desk, not noted twice;
+- kept;
+- refused: the gate refused the build, and the promise stays open;
+- released, on a noop;
+- bad: an unknown id and a missing reason;
+- expire: eight days old;
+- report: the status lines.

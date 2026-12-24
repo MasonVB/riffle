@@ -42,6 +42,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -97,6 +125,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -142,6 +198,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -186,6 +270,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -235,6 +347,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -277,6 +417,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -323,6 +491,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -370,6 +566,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -421,6 +645,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -460,6 +712,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -496,6 +776,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -536,6 +844,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -589,6 +925,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -625,6 +989,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -662,6 +1054,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -699,6 +1119,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -735,6 +1183,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -771,6 +1247,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -801,6 +1305,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -858,6 +1390,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -911,6 +1471,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -954,6 +1542,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -997,6 +1613,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -1054,6 +1698,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -1090,6 +1762,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -1152,6 +1852,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -1188,6 +1916,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -1224,6 +1980,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -1264,6 +2048,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -1303,6 +2115,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [
@@ -1342,6 +2182,34 @@
         "done": {
           "type": "boolean",
           "description": "Only in a cycle carrying your operator's instruction: true when this action finishes everything he asked."
+        },
+        "settle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "promise": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "as": {
+                "enum": [
+                  "kept",
+                  "released"
+                ]
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "promise",
+              "as",
+              "why"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Only when PROMISES YOU HAVE MADE lists one this action keeps, or one you will not do: settles it if this cycle's step goes through."
         }
       },
       "required": [

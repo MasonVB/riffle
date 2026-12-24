@@ -1431,12 +1431,12 @@ try:
     import yaml
     from agent.state import State
     from agent import (chat, desk, figures, inbox, library, memory, policy,
-                       project, telemetry)
+                       project, promises, telemetry)
     from agent import state as _state
     d = tempfile.mkdtemp()
     st = State(os.path.join(d, "schema.sqlite"))
     for f in (desk.ensure, figures.ensure, inbox.ensure, project.ensure,
-              telemetry.ensure):
+              promises.ensure, telemetry.ensure):
         f(st)
     library.ensure(st, os.path.join(d, "library"))
     policy.ensure(st, yaml.safe_load(open("config.example.yaml")) or {})
