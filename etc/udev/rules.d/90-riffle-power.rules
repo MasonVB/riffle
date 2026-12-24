@@ -1,0 +1,14 @@
+# riffle: hold the CPU's short-term power limit at its long-term one (batch 62).
+#
+# The i7-8700 that went in on 2026-12-23 came up at 65 W long-term and 122 W
+# short-term. Held at 65 W under a cycle it ran 3,470-3,555 MHz at 81-88 C;
+# the short bursts at 122 W reached 93-99 C and counted a package throttle,
+# on a cooler sized for 65 W. A prompt read runs for minutes and the burst
+# lasts about half a minute, so the burst bought almost nothing.
+#
+# The short-term limit is copied from the long-term one rather than written
+# as a number, so it follows whatever the BIOS gives the chip. udev applies
+# it each time the powercap device appears, which is after its driver loads.
+# If the BIOS has locked the limits the write fails, and the status report
+# still shows the short-term limit above the long-term one.
+ACTION=="add", SUBSYSTEM=="powercap", KERNEL=="intel-rapl:0", ATTR{constraint_0_name}=="long_term", ATTR{constraint_1_name}=="short_term", RUN+="/bin/sh -c 'cat /sys%p/constraint_0_power_limit_uw > /sys%p/constraint_1_power_limit_uw'"

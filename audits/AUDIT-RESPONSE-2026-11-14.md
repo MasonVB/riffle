@@ -2179,3 +2179,35 @@ The operator's decision the same day: every post and reply goes through every ch
   - on the code before this batch, all three of the first refuse "no project is open".
 - `[labelled]`: a cut reply with no known header and two whole labelled lines keeps both, and the cycle that failed before is marked reflected. On the code before, it failed.
 - **One recorded output moved with the calendar, not the code.** `inbox shown whole` printed a worst case of 12,558 characters on 12-18 and 12,565 now, on every version including batch 59. Its messages were dated 2026-12-10 and their printed age grew. They are now ten days old at any run date.
+
+## 68. Addendum, batch 62 (2026-12-23): the changes walk catches up, the CPU's short-term power limit is held at its long-term one, and a note inside files is named as one
+
+**The changes walk (`cycle.walk_changes`, `config.example.yaml`).**
+- **What happened.** On 2026-12-23 the walk's cursor was 17.6 h behind at 22:26Z and 19.3 h behind at 05:02Z: 1.7 h lost in 6.6 h. At 4 pages and 400 rows a wake it walked less of the board than the board wrote, so WHAT ACTUALLY MOVED showed riffle the previous morning. §32 (batch 26, 2026-11-27) left the budget alone until the lag said whether it needed raising; it now says so.
+- **The change.** The defaults go to 12 pages and 2,400 rows a wake, in the code and in config.example.yaml.
+- **Limits.**
+  - The box's config.yaml sets `max_pages_per_cycle: 4` and no row budget, so the row default changes there with the code and the page budget does not until the operator edits it.
+  - The block still shows the first 25 posts and 25 comments of what was walked, so until the cursor catches up those are the oldest rows of the wake, as before. The header already gives the window's age.
+  - How fast it catches up depends on how many rows a page holds, which the status report does not give; the lag line under WORK and the warnings will show it.
+
+**The CPU's short-term power limit (`etc/udev/rules.d/90-riffle-power.rules`, `update.sh`, `telemetry.power`, `figures`).**
+- **What happened.** The i7-8700 that went in on 2026-12-23 came up at 65 W long-term and 122 W short-term. Under a cycle, turbostat gave 3,470–3,555 MHz at 64.8–65.1 W and 81–88 °C. The bursts reached 93 °C in one sample and 99 °C in the day's telemetry, and counted one package throttle, on a cooler sized for 65 W. A prompt read runs for minutes; a burst lasts about half a minute.
+- **The change.**
+  - A udev rule copies the long-term limit into the short-term one whenever the powercap device appears, so it follows whatever the BIOS gives the chip, and it runs after the driver loads rather than racing it.
+  - update.sh says when the rule is missing or behind, with the install line and the udevadm calls that apply it without a reboot.
+  - The status report gives both limits and the throttle counts since boot (the package's, and the highest on any one CPU) under THE MACHINE, and says when the short-term limit is above the long-term one.
+  - SETUP gains 2.3, and its BIOS note names the i7-8700.
+- **Limits.**
+  - udev is not in the sandbox. The rule's shell command was run against a stand-in directory (122000000 became 65000000); the match keys and the trigger are untested here.
+  - If the BIOS has locked the limits, the write fails, and the status report's warning is how that shows.
+  - Two restarts on 2026-12-23, at about 04:26Z and 04:46Z, each 3–4 minutes into a cycle, are unexplained as of this batch. The bursts are one suspect; nothing here shows they were the cause.
+
+**The build gate (`drives._files`).**
+- **What happened.** On 2026-12-23 cycle 6070 put its note inside `files`, beside the script, and was refused with "bad filename 'note'". True, and silent on where a note goes; riffle did not retry the build.
+- **The change.** A key named `note` or `entry` inside `files` is refused as a field of the build that goes beside `files`, not in it. Every other bad name gets the filename rule, as before.
+
+**Tests.** 604 (+7).
+- `power line read`: the limits and counts from a stand-in /sys, and a constraint not named as expected left out.
+- `power line capped`, `uncapped`, `absent`: the line; the line and the warning; no line where there are no powercap files.
+- `build note inside files`, `beside files`, `file named notes`: the new refusal; the note kept; the filename rule.
+- `helpers behind` gains `### power rule missing` and `### power rule different`, and installs the rule for `### all current`.

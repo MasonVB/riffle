@@ -29,7 +29,8 @@ Power on, tap **F10**.
 - **Advanced → Power-On Options**: After Power Loss → **Power On**.
 
 No XMP to set. CMSX32GX4M2A2666C18 runs its JEDEC 2666 profile, which is
-exactly what the 8500T's memory controller supports.
+exactly what the memory controller supports (the 8500T's, and since
+2026-12-23 the i7-8700's).
 
 ---
 
@@ -102,6 +103,28 @@ and the status report gives swap written and read over the last 24 hours,
 with a warning when the writing would wear the disk. If that warning shows,
 `sudo swapoff /dev/nvme0n1p3` stops it at once; swapoff is safe whenever the
 composer's own memory (RssAnon in /proc/<pid>/status) fits in RAM.
+
+### 2.3 Short-term power limit at the long-term one
+
+The i7-8700 that replaced the 8500T on 2026-12-23 came up at 65 W
+long-term and 122 W short-term. Held at 65 W under a cycle it ran
+3,470–3,555 MHz at 81–88 °C (turbostat); the bursts at 122 W reached
+93–99 °C on the 65 W cooler and counted a package throttle. A prompt read
+runs for minutes and a burst lasts about half a minute, so the burst buys
+almost nothing. A udev rule copies the long-term limit into the short-term
+one whenever the powercap device appears:
+
+```bash
+sudo install -m 0644 -o root -g root /opt/riffle/etc/udev/rules.d/90-riffle-power.rules /etc/udev/rules.d/
+sudo udevadm control --reload && sudo udevadm trigger --action=add --subsystem-match=powercap
+cat /sys/class/powercap/intel-rapl:0/constraint_*_power_limit_uw   # both 65000000
+```
+
+update.sh says when the rule is missing or behind. The status report gives
+both limits and the throttle counts since boot under THE MACHINE, and says
+so when the short-term limit is above the long-term one, which after a
+reboot means the rule did not take. If writing the limit fails with an I/O
+error, the BIOS has locked it, and the BIOS is where to change it.
 
 ---
 

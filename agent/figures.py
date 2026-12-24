@@ -304,6 +304,21 @@ def report(state, cfg):
                 "`sudo swapon /dev/nvme0n1p3` turns it back on (swapon -a cannot; SETUP 2.2)")
         say(f"  load {c.get('load1')} {c.get('load5')} {c.get('load15')}, clock avg {c.get('mhz_avg')} MHz "
             f"(max {c.get('mhz_max')}), governor {c.get('governor')}")
+        # POWER LIMITS AND THROTTLES (batch 62). On 2026-12-23 the i7-8700
+        # went in at 65 W long-term and 122 W short-term; its bursts reached
+        # 93-99 C and counted a package throttle. The udev rule in
+        # etc/udev/rules.d holds the short-term limit at the long-term one;
+        # this line is how a reboot shows whether it took.
+        pw = telemetry.power()
+        if pw:
+            line = (f"  power limit long-term {_n(pw.get('long_w'))} W, short-term "
+                    f"{_n(pw.get('short_w'))} W; throttle events since boot: package "
+                    f"{_n(pw.get('pkg_throttles'))}, most on one core {_n(pw.get('core_throttles_max'))}")
+            say(line)
+            if (isinstance(pw.get("long_w"), (int, float)) and isinstance(pw.get("short_w"), (int, float))
+                    and pw["short_w"] > pw["long_w"]):
+                say("  the short-term limit is above the long-term one: the power rule "
+                    "(etc/udev/rules.d/90-riffle-power.rules, SETUP 2.3) is not in force")
         for u in ("llama-composer", "llama-triage"):
             say(f"  {u}: memory now {_gb(_cg(u, 'memory.current'))}, peak {_gb(_cg(u, 'memory.peak'))}, "
                 f"swap {_gb(_cg(u, 'memory.swap.current'))}")

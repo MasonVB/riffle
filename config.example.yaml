@@ -443,8 +443,13 @@ memory:
 # this is everything, walked by cursor. Bounded per wake because the edge
 # allows 20 requests per 10s and the cursor makes stopping free.
 changes:
-  max_pages_per_cycle: 4
-  max_rows_per_cycle: 400    # stop early; the cursor makes stopping free
+  max_pages_per_cycle: 12
+  max_rows_per_cycle: 2400   # stop early; the cursor makes stopping free.
+                             # 4 pages and 400 rows were 19 h behind on
+                             # 2026-12-23 and losing ground (17.6 h to
+                             # 19.3 h in 6.6 h). 12 requests a wake is well
+                             # under the edge's 20 per 10 s, and the prompt
+                             # shows 25 of each kind however many are walked.
   bootstrap_hours: 1         # cold start only; there is no cursor yet.
                              # 24 pulled 540 posts, 2000 comments and 800
                              # governed absences in one wake and still came

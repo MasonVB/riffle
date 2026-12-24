@@ -5231,7 +5231,7 @@ def walk_changes(state, reader, cfg, log):
     the traffic the rate limit was added to stop.
     """
     ccfg = cfg.get("changes") or {}
-    max_pages = int(ccfg.get("max_pages_per_cycle", 4))
+    max_pages = int(ccfg.get("max_pages_per_cycle", 12))
     # A row budget as well as a page budget. Four pages of a busy hour is
     # 2000 comments and 800 governed absences, every cycle, and the prompt
     # shows 25 of each — so the other 2775 are fetched, parsed, held in
@@ -5243,7 +5243,7 @@ def walk_changes(state, reader, cfg, log):
     # out in a commit I did not re-read. Four days of full-ceiling walks.
     # Re-fetching to get the current file is right; assuming my own earlier
     # fix is in it is not.
-    max_rows = int(ccfg.get("max_rows_per_cycle", 400))
+    max_rows = int(ccfg.get("max_rows_per_cycle", 2400))
     boot_hours = int(ccfg.get("bootstrap_hours", 24))
 
     since = state.note("changes_since")

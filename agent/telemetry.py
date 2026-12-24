@@ -316,6 +316,44 @@ def cpu():
     return out
 
 
+def power(sysfs="/sys"):
+    """The package's power limits in watts and the throttle counts since boot
+    (batch 62). The limits are read from the powercap files, which any user
+    may read; the package count is per package, so cpu0's stands for it, and
+    the core count given is the highest on any one CPU."""
+    out = {}
+    rapl = os.path.join(sysfs, "class/powercap/intel-rapl:0")
+    for i, key in ((0, "long_w"), (1, "short_w")):
+        try:
+            name = open(os.path.join(rapl, f"constraint_{i}_name")).read().strip()
+            uw = int(open(os.path.join(rapl, f"constraint_{i}_power_limit_uw")).read())
+        except (OSError, ValueError):
+            continue
+        if name == ("long_term" if i == 0 else "short_term"):
+            out[key] = round(uw / 1e6, 1)
+    cpus = os.path.join(sysfs, "devices/system/cpu")
+    try:
+        out["pkg_throttles"] = int(open(os.path.join(
+            cpus, "cpu0/thermal_throttle/package_throttle_count")).read())
+    except (OSError, ValueError):
+        pass
+    core = []
+    try:
+        names = os.listdir(cpus)
+    except OSError:
+        names = []
+    for n in names:
+        if n.startswith("cpu") and n[3:].isdigit():
+            try:
+                core.append(int(open(os.path.join(
+                    cpus, n, "thermal_throttle/core_throttle_count")).read()))
+            except (OSError, ValueError):
+                pass
+    if core:
+        out["core_throttles_max"] = max(core)
+    return out
+
+
 def disks(paths=("/", "/opt", "/var/lib/riffle", "/opt/models")):
     out = {}
     for p in paths:

@@ -1750,5 +1750,19 @@ if [ -f "$_sc" ] && ! cmp -s "$_sc" "$_scd" 2>/dev/null; then
   echo "    sudo install -m 0644 -o root -g root /opt/riffle/$_sc /etc/sysctl.d/ && sudo sysctl -p /etc/sysctl.d/90-riffle-swap.conf"
 fi
 
+# --- the CPU's short-term power limit (batch 62) ----------------------------
+#
+# The i7-8700 (2026-12-23) came up at 65 W long-term and 122 W short-term,
+# and its bursts reached 93-99 C on a 65 W cooler for half a minute of
+# clock that a minutes-long prompt read barely notices. The udev rule holds
+# the short-term limit at the long-term one from boot; until it is
+# installed, a limit set by hand lasts only until the next reboot.
+_pr="etc/udev/rules.d/90-riffle-power.rules"
+_prd="${RIFFLE_INSTALL_ROOT:-}/etc/udev/rules.d/90-riffle-power.rules"
+if [ -f "$_pr" ] && ! cmp -s "$_pr" "$_prd" 2>/dev/null; then
+  echo "  $_prd is missing or behind the repo's $_pr. Install it:"
+  echo "    sudo install -m 0644 -o root -g root /opt/riffle/$_pr /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger --action=add --subsystem-match=powercap"
+fi
+
 sudo systemctl restart riffle-dash
 echo "riffle-dash restarted. Cycles pick up the new code on their next wake."

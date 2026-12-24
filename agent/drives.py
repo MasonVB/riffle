@@ -165,6 +165,13 @@ def _files(v):
         raise Rejected(f"{len(v)} files; the limit is 12")
     out = {}
     for name, body in v.items():
+        # A BUILD FIELD INSIDE FILES (batch 62). On 2026-12-23 cycle 6070 put
+        # its note inside files, beside the script, and was told "bad
+        # filename 'note'" — true, and silent on where a note goes.
+        if name in ("entry", "note"):
+            raise Rejected(f"{name!r} is inside files, which holds only filename -> "
+                           f"contents; {name} is a field of the build itself, beside "
+                           f"files, not in it")
         if not isinstance(name, str) or not _FILE_RE.fullmatch(name):
             raise Rejected(f"bad filename {name!r}: letters, digits, . _ - "
                            f"up to 40 chars, ending .py/.txt/.json/.csv/.md, "
