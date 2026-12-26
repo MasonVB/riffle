@@ -1947,6 +1947,15 @@ def check_all(state, cfg, kind, payload, rationale="", exclude_id=None, project_
         why = wrong_addressee(state, payload)
         if why:
             found.append(("wrong-addressee", why))
+        # THE MORE IN ONE THREAD, THE MORE IT COSTS (batch 64): see
+        # agent/threadload.py for the scale and why.
+        try:
+            from agent import threadload
+            why = threadload.check(state, payload, rationale, exclude_id=exclude_id)
+        except Exception:
+            why = None
+        if why:
+            found.append(("thread-heavy", why))
     if kind == "post":
         if project_id is None:
             try:
@@ -2042,6 +2051,13 @@ POST_RULES = (
     (("said-already", "project-repeat"),
      "no repeats: a reply must not be a near-copy of one you sent, and a "
      "second post from one project must say something the first did not"),
+    (("thread-heavy",),
+     "the more you comment on one post, the more the next comment there "
+     "costs: the 1st to 3rd in 24 hours are free; the 4th and 5th wait an hour "
+     "after your last there; the 6th to 8th wait 3 hours, answer only a comment "
+     "addressed to you, and carry \"needed_because\" saying why it cannot go "
+     "unsaid; from the 9th, wait 6 hours and answer a comment newer than your "
+     "last there. A post's comments over 7 days count a third"),
     (("already-commented", "already-replied", "wrong-parent", "wrong-addressee"),
      "replies: one top-level comment per post in 24 hours, then reply with a "
      "parent_id; one reply per comment; the parent_id must be a comment on "

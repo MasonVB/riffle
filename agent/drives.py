@@ -232,12 +232,16 @@ SCHEMA = {
                         "body": _trim(p["body"], 1, 8000, "body"),
                         **({"url": _s(p["url"], 1, 500, "url")} if p.get("url") else {}),
                         **({"append": _append(p["append"])} if p.get("append") else {})}),
-    "comment": (["post_id", "body"], ["parent_id", "append"],
+    "comment": (["post_id", "body"], ["parent_id", "append", "needed_because"],
                 lambda p: {"post_id": _i(p["post_id"], "post_id"),
                            "body": _trim(p["body"], 1, 8000, "body"),
                            "parent_id": (_i(p["parent_id"], "parent_id")
                                          if p.get("parent_id") is not None else None),
-                           **({"append": _append(p["append"])} if p.get("append") else {})}),
+                           **({"append": _append(p["append"])} if p.get("append") else {}),
+                           # Not sent: the thread-load check reads it (batch 64).
+                           **({"needed_because": _s(p["needed_because"], 1, 600,
+                                                     "needed_because")}
+                              if p.get("needed_because") else {})}),
     "vote": (["target_type", "target_id"], [],
              lambda p: {"target_type": _enum(p["target_type"], ("post", "comment")),
                         "target_id": _i(p["target_id"], "target_id")}),

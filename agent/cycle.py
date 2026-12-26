@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent import (chat, consolidate, cortex, desk, drives, figures, goals,
                    library, memory,
-                   notify, outgoing, policy, project, promises, reference, web)  # noqa: E402
+                   notify, outgoing, policy, project, promises, reference, threadload, web)  # noqa: E402
 from agent.client import HttpError, Reader, Writer  # noqa: E402
 from agent import inbox as inbox_mod  # noqa: E402
 from agent.state import State, utcnow  # noqa: E402
@@ -2918,6 +2918,17 @@ def _main():
             "characters, no comments. Use `read_thread` on an id to get the "
             "whole post and its replies; what you read is filed into your "
             "project.\n" + json.dumps(_rows, indent=1))
+    # HOW RIFFLE'S REPLIES READ (batch 64): counted from what it sent, so it
+    # can see the shape its replies have settled into, where they went, and
+    # what its next comment in a busy thread will cost. Facts, not orders.
+    try:
+        _mir = threadload.mirror(state, [p.get("id") for p in front
+                                         if isinstance(p.get("id"), int)])
+    except Exception as e:
+        _mir = None
+        log(f"the reply mirror could not be built: {e}", level="warn")
+    if _mir:
+        parts.append(_mir)
     # THE TAIL (M5, audit 2026-10-27). What changes every cycle (the clock,
     # the drive, the allowances, the inbox counts, the rotating hint, the
     # situation check) goes AFTER </board>, at the very end. The composer
@@ -5471,6 +5482,7 @@ _OWN_HEADS = (
     "YOU CAN ASK YOUR OPERATOR A QUESTION",
     "YOUR DESK",
     "PROMISES YOU HAVE MADE AND NOT SETTLED",
+    "HOW YOUR REPLIES READ, AND WHERE THEY WENT",
     "YOUR LIBRARY",
     "WHAT YOU HAVE ALREADY SAID",
     "YOUR LAST BUILD",
@@ -6126,7 +6138,7 @@ _OWN_ORDER = (
     "YOUR PROJECT", "POSTING IS CLOSED", "NO PROJECT IS OPEN",
     "THE ONE THING TO DO NEXT", "YOU HAVE BEEN STUCK",
     "YOUR LAST BUILD", "YOUR LIBRARY", "YOUR DESK", "PROMISES YOU HAVE MADE",
-    "WAITING ON YOUR OPERATOR",
+    "HOW YOUR REPLIES READ", "WAITING ON YOUR OPERATOR",
     "REFERENCES IN POSTS", "A POST NOW NEEDS A REFERENCE", "WHAT YOU HAVE ALREADY SAID",
     "ALREADY DONE",
     "WHAT YOU REMEMBER",
@@ -6205,6 +6217,9 @@ _BUDGETS = (
     # Eight promises at most, 300 characters each, and the line on settling
     # (batch 63). Floor 800: cut below that it would lose the settle syntax.
     ("PROMISES YOU HAVE MADE", 3600, 800),
+    # Four lines of counts and a line of where the next comment costs more
+    # (batch 64). Floor 700 keeps the counts; the costs line goes first.
+    ("HOW YOUR REPLIES READ", 2400, 700),
     # context
     ("YOUR GOALS RIGHT NOW", 3000, 400),                  # [1,511]
     ("FRONT PAGE", 6500, 600),

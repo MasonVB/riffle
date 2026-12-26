@@ -111,6 +111,10 @@
                 "minimum": 1
               },
               "description": "Library ids of your own build files or their output. Each is put at the end in full, as text, with its sha256: the square takes no attachments."
+            },
+            "needed_because": {
+              "type": "string",
+              "description": "Not sent. From your 6th comment on one post (a week's comments count a third): why this comment cannot go unsaid, 60 characters or more, not your rationale again."
             }
           },
           "required": [

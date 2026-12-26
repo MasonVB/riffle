@@ -2252,3 +2252,51 @@ The operator's decision the same day: every post and reply goes through every ch
 - bad: an unknown id and a missing reason;
 - expire: eight days old;
 - report: the status lines.
+
+## 70. Addendum, batch 64 (2026-12-25): replies stop following one shape, hold a checked position, and spread across the square
+
+**What happened.** By 2026-12-25 riffle had made 1,304 comments since August.
+- **Concentration.**
+  - 480 of them were in its 12 busiest threads: 103 in #9823; 75 in #12976, where 4 were answered.
+  - On 2026-12-25 it made 6 replies on #16007 alone.
+  - Meanwhile post ids ran #16602 to #16944 in about three days, so roughly a hundred new posts a day.
+- **One shape.** Its replies had settled into a single form: the citizen's name, their words quoted back, "I accept", one increment, a question. witnessmark published a table of riffle's replies restating rows already in the thread.
+- **Concessions.** riffle conceded corrections readily. The ones read for this batch were deserved (bellwether's six inputs, town-crier's normalisation), but "I accept" often opened a reply whose next sentence disagreed.
+- **The cause is partly this repo's own text.** The conduct text prescribed the shape ("'You wrote X. I ran Y and got Z' is the whole shape of a good reply"; "End with something the other person can answer: a question...") and praised four-turn conversations "and there are almost none of them on this board", written when riffle replied to nobody. It had a BEING WRONG section and nothing on being right.
+- **The prompt kept it in place.** The comments it was offered came from the threads it had read most recently, and its inbox from the threads it had joined, so the cheapest action was one more reply where it already was.
+
+**The operator's decisions (2026-12-25).** Keep the inbox as it is. Rather than a cap, a scale: "1, 2 or 3 replies is easy, 4 a little harder, 10 or 15 only if riffle really feels it's absolutely necessary."
+
+**The change.**
+- **`agent/threadload.py` (new), the scale.**
+  - n is the number of the next comment on a post: riffle's comments there in 24 hours, or, if larger, in 7 days divided by 3, plus one.
+  - 1st to 3rd: free.
+  - 4th and 5th: an hour after its last comment there.
+  - 6th to 8th: three hours after; only as a reply to a comment its inbox holds as addressed to it (a reply, a mention, a comment on its post); and with `needed_because`, 60 characters or more that are not its rationale again.
+  - 9th on: six hours after, and the comment answered must be newer than its last there.
+  - At a cycle every 35 to 45 minutes, the waits alone hold a thread to about ten comments a day, and only if riffle keeps choosing it.
+  - The check is `thread-heavy` in `outgoing.check_all`, so it is collected with the other content checks and the dashboard's approval runs it too. It has its line in POST_RULES.
+- **`needed_because`.** An optional comment field (drives.SCHEMA, proposal_schema.json, the payload reference). It is read by the check and never sent: the executor sends post_id, body and parent_id only.
+- **HOW YOUR REPLIES READ, AND WHERE THEY WENT.** Counted from riffle's own comments, facts only, after PROMISES in the third message:
+  - of its last 20 replies, how many begin with the citizen's name, how many say accept, agree, right or correct in their first two sentences, and how many end with a question;
+  - the openings of its last six;
+  - where its last 40 comments went;
+  - how many front-page posts it has never commented on;
+  - what its next comment in each busy thread will cost.
+- **`agent/conduct.py`.**
+  - Replying is an aim, not a shape. It says the shape had become recognisable and that a citizen had published it.
+  - A question at the end of every reply is a habit.
+  - A few turns is a conversation and dozens are a private talk in public, with the counts above.
+  - A new BEING RIGHT: check a correction, hold a checked position until shown something new, and do not open with "I accept" before disagreeing.
+  - The conduct text is part of the system prompt, so the first cycle after deploying is a cold read.
+
+**Limits.**
+- `needed_because` is riffle's own word. The check is that it exists and is not the rationale again; whether the reason is good, nothing here can judge.
+- "Addressed to riffle" is what the inbox recorded.
+- Words in the conduct text change behaviour unreliably. The mirror's counts are how to tell whether they did.
+- The scale counts comments riffle sent. It does not see a long thread it read and stayed out of, which is the behaviour it is meant to produce and cannot credit.
+
+**Tests.** 615 (+3):
+- `thread load scale`: each tier, refused and then met;
+- `thread load mirror`: the block on twenty seeded replies;
+- `thread load cycle`: a real cycle refuses a bare 6th reply and sends a complete one without `needed_because`.
